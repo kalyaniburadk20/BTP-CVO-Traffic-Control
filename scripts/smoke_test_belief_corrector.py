@@ -1,47 +1,48 @@
-"""Smoke-test the real stale-belief model artifact against validation samples.
+"""Smoke-test real stale-belief inference across the validation domain.
 
-This verifies that the saved joblib pipeline loads, that features rebuilt from
-actual-observation history match the independent validation dataset, and that
-the component returns a valid TrafficState without refreshing observation age.
+Checks one independent validation sample for every combination of:
+- 3 traffic scenarios
+- 5 intersections
+- 9 supported observation ages
 
-The validation dataset is used only to reconstruct the last actual observations
-for this smoke test. No model is retrained and no files are overwritten.
+Where possible, each representative sample uses two actual observations so
+queue-change features are reconstructed and checked. Also checks at least one
+sample with only a single actual observation.
+
+No model is retrained and no files are overwritten.
 """
 
 from __future__ import annotations
 
+import sys
 from pathlib import Path
 
-import sys
-
+import joblib
 import numpy as np
 import pandas as pd
-import joblib
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 
-from src.ml.belief_corrector import (
+from src.ml.belief_corrector import (  # noqa: E402
     DEFAULT_MODEL_PATH,
     StaleBeliefCorrector,
 )
-from src.perception.traffic_state import TrafficState
+from src.perception.traffic_state import TrafficState  # noqa: E402
 
 
 ML_DIR = DEFAULT_MODEL_PATH.parent
-VALIDATION_DATASET = (
-    ML_DIR / "belief_correction_validation_dataset_seed04_06.csv"
-)
+VALIDATION_DATASET = ML_DIR / "belief_correction_validation_dataset_seed04_06.csv"
 DIRECTIONS = ("north", "south", "east", "west")
+SCENARIOS = ("low", "medium", "high")
+INTERSECTIONS = ("J1", "J2", "J3", "J4", "J5")
+AGES = tuple(range(1, 10))
+EXPECTED_VALIDATION_SEEDS = {4, 5, 6}
 
 
-def make_state(
-    row: pd.Series,
-    *,
-    previous: bool = False,
-) -> TrafficState:
-    """Reconstruct a TrafficState from stored actual-observation features."""
+def make_state(row: pd.Series, *, previous: bool = False) -> TrafficState:
+    """Reconstruct an actual TrafficState from validation features."""
     interval = float(row["previous_observation_interval"])
     safe_interval = max(interval, 1.0)
 
@@ -76,13 +77,13 @@ def make_state(
         south_waiting=waiting["south"],
         east_waiting=waiting["east"],
         west_waiting=waiting["west"],
-        current_phase=0,  # Phase is deliberately excluded from this ML dataset.
+        current_phase=0,  # Signal phase is intentionally absent from this dataset.
         vehicle_count=float(row["observed_vehicle_count"]),
     )
 
 
-def run_sample(row: pd.Series, artifact: dict, label: str) -> None:
-    """Recreate actual-observation history and compare rebuilt model features."""
+def check_sample(row: pd.Series, artifact: dict) -> dict[str, object]:
+    """Rebuild features, run the real model and verify timestamp preservation."""
     corrector = StaleBeliefCorrector(artifact=artifact)
     intersection_id = str(row["intersection_id"])
     last_time = float(row["last_observation_time"])
@@ -93,15 +94,17 @@ def run_sample(row: pd.Series, artifact: dict, label: str) -> None:
         interval = float(row["previous_observation_interval"])
         if interval <= 0.0:
             raise AssertionError("Previous-observation flag set with nonpositive interval.")
-        previous_state = make_state(row, previous=True)
         corrector.record_observation(
             intersection_id,
-            previous_state,
+            make_state(row, previous=True),
             last_time - interval,
         )
 
-    last_state = make_state(row)
-    corrector.record_observation(intersection_id, last_state, last_time)
+    corrector.record_observation(
+        intersection_id,
+        make_state(row),
+        last_time,
+    )
 
     rebuilt = corrector.build_features(
         intersection_id,
@@ -109,7 +112,9 @@ def run_sample(row: pd.Series, artifact: dict, label: str) -> None:
         current_time,
     )
     if rebuilt is None:
-        raise AssertionError("Corrector unexpectedly declined a supported validation age.")
+        raise AssertionError(
+            f"Corrector declined supported age {row['observation_age']}."
+        )
 
     for feature in artifact["features"]:
         expected = row[feature]
@@ -117,13 +122,15 @@ def run_sample(row: pd.Series, artifact: dict, label: str) -> None:
         if isinstance(expected, (int, float, np.integer, np.floating)):
             if not np.isclose(float(actual), float(expected), rtol=1e-6, atol=1e-6):
                 raise AssertionError(
-                    f"{label}: feature mismatch for {feature}: "
-                    f"rebuilt={actual!r}, dataset={expected!r}"
+                    f"{row['scenario']}/{intersection_id}/age{row['observation_age']}: "
+                    f"feature {feature} mismatch: rebuilt={actual!r}, "
+                    f"dataset={expected!r}"
                 )
         elif str(actual) != str(expected):
             raise AssertionError(
-                f"{label}: feature mismatch for {feature}: "
-                f"rebuilt={actual!r}, dataset={expected!r}"
+                f"{row['scenario']}/{intersection_id}/age{row['observation_age']}: "
+                f"feature {feature} mismatch: rebuilt={actual!r}, "
+                f"dataset={expected!r}"
             )
 
     predicted_state = corrector.predict_state(
@@ -141,21 +148,58 @@ def run_sample(row: pd.Series, artifact: dict, label: str) -> None:
     if not np.isfinite(predicted_queues).all() or any(
         queue < 0.0 for queue in predicted_queues
     ):
-        raise AssertionError(f"{label}: invalid predicted queues {predicted_queues}")
+        raise AssertionError(f"Invalid predicted queues: {predicted_queues}")
 
     expected_age = current_time - last_time
     actual_age = corrector.get_observation_age(intersection_id, current_time)
     if not np.isclose(actual_age, expected_age):
         raise AssertionError(
-            f"{label}: prediction changed observation age: "
-            f"expected={expected_age}, actual={actual_age}"
+            f"Prediction changed observation age: expected={expected_age}, "
+            f"actual={actual_age}"
         )
 
-    print(
-        f"{label}: PASS | run={row['run_id']} | {intersection_id} | "
-        f"age={expected_age:.0f}s | previous_actual={int(has_previous)} | "
-        f"predicted_queues={predicted_queues}"
-    )
+    return {
+        "scenario": str(row["scenario"]),
+        "intersection_id": intersection_id,
+        "observation_age": int(row["observation_age"]),
+        "has_previous_observation": has_previous,
+        "seed": int(row["seed"]),
+        "run_id": str(row["run_id"]),
+        "predicted_queues": predicted_queues,
+    }
+
+
+def select_representative_samples(frame: pd.DataFrame) -> pd.DataFrame:
+    """Select one row for all 135 scenario/intersection/age combinations."""
+    samples: list[pd.Series] = []
+
+    for scenario in SCENARIOS:
+        for intersection in INTERSECTIONS:
+            for age in AGES:
+                subset = frame.loc[
+                    (frame["scenario"] == scenario)
+                    & (frame["intersection_id"] == intersection)
+                    & (frame["observation_age"] == age)
+                ]
+                if subset.empty:
+                    raise ValueError(
+                        f"No validation sample for {scenario}/{intersection}/age{age}."
+                    )
+
+                with_history = subset.loc[
+                    subset["has_previous_observation"] == 1
+                ]
+                if not with_history.empty:
+                    selected = with_history.sort_values(
+                        ["seed", "run_id", "time"]
+                    ).iloc[0]
+                else:
+                    selected = subset.sort_values(
+                        ["seed", "run_id", "time"]
+                    ).iloc[0]
+                samples.append(selected)
+
+    return pd.DataFrame(samples).reset_index(drop=True)
 
 
 def main() -> None:
@@ -169,46 +213,75 @@ def main() -> None:
     artifact = joblib.load(DEFAULT_MODEL_PATH)
     frame = pd.read_csv(VALIDATION_DATASET)
 
-    required_seeds = {4, 5, 6}
     found_seeds = {int(seed) for seed in frame["seed"].unique()}
-    if found_seeds != required_seeds:
+    if found_seeds != EXPECTED_VALIDATION_SEEDS:
         raise ValueError(
-            f"Expected independent validation seeds {sorted(required_seeds)}, "
+            f"Expected validation seeds {sorted(EXPECTED_VALIDATION_SEEDS)}, "
             f"found {sorted(found_seeds)}."
         )
+    if set(int(seed) for seed in artifact.get("training_seeds", [])) != {1, 2, 3}:
+        raise ValueError("Expected the frozen model trained on seeds 1, 2, and 3.")
 
-    with_history = frame.loc[
-        (frame["has_previous_observation"] == 1)
-        & frame["observation_age"].between(1, 9)
+    samples = select_representative_samples(frame)
+    results = [
+        check_sample(row, artifact)
+        for _, row in samples.iterrows()
     ]
-    without_history = frame.loc[
-        (frame["has_previous_observation"] == 0)
-        & frame["observation_age"].between(1, 9)
-    ]
-    if with_history.empty or without_history.empty:
-        raise ValueError(
-            "Validation dataset must contain samples both with and without "
-            "a previous actual observation."
+    results_frame = pd.DataFrame(results)
+
+    no_history = frame.loc[frame["has_previous_observation"] == 0]
+    if no_history.empty:
+        raise ValueError("No validation samples without previous-observation history.")
+    first_only_result = check_sample(
+        no_history.sort_values(["seed", "run_id", "time"]).iloc[0],
+        artifact,
+    )
+
+    expected_combinations = len(SCENARIOS) * len(INTERSECTIONS) * len(AGES)
+    if len(results_frame) != expected_combinations:
+        raise AssertionError(
+            f"Checked {len(results_frame)} combinations; expected {expected_combinations}."
         )
+    if results_frame.duplicated(
+        ["scenario", "intersection_id", "observation_age"]
+    ).any():
+        raise AssertionError("Representative validation combinations contain duplicates.")
 
     print("=" * 72)
-    print("REAL ARTIFACT STALE-BELIEF CORRECTOR SMOKE TEST")
+    print("REAL ARTIFACT STALE-BELIEF CORRECTOR: DOMAIN SMOKE TEST")
     print("=" * 72)
-    print("Model:", DEFAULT_MODEL_PATH)
-    print("Validation dataset rows:", len(frame))
     print("Model training seeds:", artifact.get("training_seeds"))
-    print("Validation seeds:", sorted(found_seeds))
+    print("Unseen validation seeds:", sorted(found_seeds))
+    print("Independent validation rows:", len(frame))
+    print("Scenario/intersection/age combinations checked:", len(results_frame))
+    print("  Scenarios:", len(SCENARIOS))
+    print("  Intersections:", len(INTERSECTIONS))
+    print("  Observation ages:", len(AGES))
+    print(
+        "Samples with previous actual observation:",
+        int(results_frame["has_previous_observation"].sum()),
+    )
+    print(
+        "Samples without previous actual observation:",
+        int((~results_frame["has_previous_observation"]).sum()),
+    )
+    print("Separate first-observation-only check: PASS")
+    print(
+        "First-only sample:",
+        f"{first_only_result['scenario']}/{first_only_result['intersection_id']}",
+        f"age={first_only_result['observation_age']}s",
+    )
     print()
-
-    run_sample(without_history.iloc[0], artifact, "First actual observation only")
-    run_sample(with_history.iloc[0], artifact, "Two actual observations")
-
+    print("RESULTS BY OBSERVATION AGE")
+    print(
+        results_frame.groupby("observation_age").size().rename("checks").to_string()
+    )
     print()
-    print("SMOKE TEST PASSED")
-    print("Rebuilt features match the independent validation dataset.")
-    print("The real model produced finite, nonnegative queue predictions.")
-    print("Prediction did not refresh the actual-observation timestamp.")
-    print("No models, datasets, logs, or live controller files were modified.")
+    print("DOMAIN SMOKE TEST PASSED")
+    print("All rebuilt model features matched the independent validation dataset.")
+    print("The real model returned finite, nonnegative queues in all 135 combinations.")
+    print("Prediction never refreshed the actual-observation timestamp.")
+    print("No models, datasets, raw logs, or live controller files were modified.")
 
 
 if __name__ == "__main__":
