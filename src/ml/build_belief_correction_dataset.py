@@ -5,8 +5,10 @@ For each skipped observation at time t:
 - Targets come from the traffic state logged at time t.
 - Rows without a previous actual observation, and age-zero rows, are excluded.
 
-This is a research dataset builder. It does not change the live controller,
-the original 10-second temporal model, or any existing experiment outputs.
+Signal phase is intentionally excluded: the network runner logs traffic after
+signal execution, so the logged phase may differ from the phase in the belief
+at acquisition time. This builder does not change the live controller, the
+original 10-second temporal model, or any existing experiment outputs.
 """
 
 from __future__ import annotations
@@ -20,7 +22,7 @@ from typing import Any
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 RAW_DIR = PROJECT_ROOT / "results" / "raw"
 OUTPUT_DIR = PROJECT_ROOT / "results" / "processed" / "ml"
-OUTPUT_FILE = OUTPUT_DIR / "belief_correction_dataset_v1.csv"
+OUTPUT_FILE = OUTPUT_DIR / "belief_correction_dataset_v2.csv"
 
 INTERSECTIONS = ["J1", "J2", "J3", "J4", "J5"]
 DIRECTIONS = ["north", "south", "east", "west"]
@@ -33,7 +35,7 @@ RUN_PATTERN = re.compile(
 BASE_FEATURES = (
     [f"observed_{direction}_queue" for direction in DIRECTIONS]
     + [f"observed_{direction}_waiting" for direction in DIRECTIONS]
-    + ["observed_signal_phase", "observed_vehicle_count"]
+    + ["observed_vehicle_count"]
 )
 
 DELTA_FEATURES = (
@@ -103,7 +105,6 @@ def _make_features(
         "observation_age": age,
         "previous_observation_interval": interval,
         "has_previous_observation": int(has_previous),
-        "observed_signal_phase": _number(last_observation, "signal_phase"),
         "observed_vehicle_count": _number(last_observation, "vehicle_count"),
     }
 
