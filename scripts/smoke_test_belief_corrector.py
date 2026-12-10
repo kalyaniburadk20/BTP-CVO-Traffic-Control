@@ -10,8 +10,15 @@ for this smoke test. No model is retrained and no files are overwritten.
 
 from __future__ import annotations
 
+import sys
+
 import numpy as np
 import pandas as pd
+import joblib
+
+PROJECT_ROOT = Path(__file__).resolve().parents[1]
+if str(PROJECT_ROOT) not in sys.path:
+    sys.path.insert(0, str(PROJECT_ROOT))
 
 from src.ml.belief_corrector import (
     DEFAULT_MODEL_PATH,
@@ -20,7 +27,6 @@ from src.ml.belief_corrector import (
 from src.perception.traffic_state import TrafficState
 
 
-PROJECT_ROOT = DEFAULT_MODEL_PATH.parents[4]
 ML_DIR = DEFAULT_MODEL_PATH.parent
 VALIDATION_DATASET = (
     ML_DIR / "belief_correction_validation_dataset_seed04_06.csv"
@@ -158,7 +164,7 @@ def main() -> None:
             f"Independent validation dataset not found: {VALIDATION_DATASET}"
         )
 
-    artifact = __import__("joblib").load(DEFAULT_MODEL_PATH)
+    artifact = joblib.load(DEFAULT_MODEL_PATH)
     frame = pd.read_csv(VALIDATION_DATASET)
 
     required_seeds = {4, 5, 6}
