@@ -12,9 +12,14 @@ folders cause a hard stop rather than being overwritten.
 from __future__ import annotations
 
 import csv
+import sys
 from pathlib import Path
 
-from src.experiments import network_runner
+PROJECT_ROOT = Path(__file__).resolve().parents[1]
+if str(PROJECT_ROOT) not in sys.path:
+    sys.path.insert(0, str(PROJECT_ROOT))
+
+from src.experiments import network_runner  # noqa: E402
 
 
 VALIDATION_SEEDS = (4, 5, 6)
