@@ -5,12 +5,14 @@ the in-memory seed allow-list used by network_runner, then runs the existing
 network experiment implementation for the 3 scenarios x 5 strategies x 3 new
 seeds (45 runs).
 
+Default mode is preflight only. Pass --run to start simulations.
 Existing complete validation run folders are skipped. Existing incomplete
 folders cause a hard stop rather than being overwritten.
 """
 
 from __future__ import annotations
 
+import argparse
 import csv
 import sys
 from pathlib import Path
@@ -56,10 +58,15 @@ def _is_complete_run(run_directory: Path) -> bool:
 
 
 def main() -> None:
-    global _original_load_network_config
-
-    _original_load_network_config = network_runner.load_network_config
-    network_runner.load_network_config = _load_validation_config
+    parser = argparse.ArgumentParser(
+        description="Preflight or run independent SUMO belief-validation seeds 4-6."
+    )
+    parser.add_argument(
+        "--run",
+        action="store_true",
+        help="Execute missing validation simulations. Without this flag, only preflight is performed.",
+    )
+    args = parser.parse_args()
 
     planned_runs = [
         (scenario, strategy, seed)
@@ -91,16 +98,27 @@ def main() -> None:
         pending.append((scenario, strategy, seed))
 
     print("=" * 72)
-    print("INDEPENDENT BELIEF-VALIDATION SIMULATIONS")
+    print("INDEPENDENT BELIEF-VALIDATION SIMULATIONS: PREFLIGHT")
     print("=" * 72)
     print("New SUMO seeds:", list(VALIDATION_SEEDS))
     print("Scenarios:", list(SCENARIOS))
     print("Strategies:", list(STRATEGIES))
-    print("Expected new runs:", len(pending))
+    print("Expected total validation runs:", len(planned_runs))
+    print("Runs still to execute:", len(pending))
     print("Already complete and safely skipped:", len(completed_before))
     print("Original network_master.yaml remains unchanged.")
-    print()
 
+    if not args.run:
+        print()
+        print("PREFLIGHT ONLY: no SUMO simulations were started.")
+        print("Use the same script with --run to execute the missing runs.")
+        return
+
+    global _original_load_network_config
+    _original_load_network_config = network_runner.load_network_config
+    network_runner.load_network_config = _load_validation_config
+
+    print()
     for index, (scenario, strategy, seed) in enumerate(pending, start=1):
         run_id = network_runner.create_network_run_id(
             scenario=scenario,
