@@ -10,6 +10,8 @@ for this smoke test. No model is retrained and no files are overwritten.
 
 from __future__ import annotations
 
+from pathlib import Path
+
 import sys
 
 import numpy as np
