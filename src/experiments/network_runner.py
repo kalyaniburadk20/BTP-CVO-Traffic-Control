@@ -54,6 +54,11 @@ STRATEGIES = [
     "cvo"
 ]
 
+BELIEF_CORRECTION_MODES = (
+    "none",
+    "predictive_control",
+)
+
 
 # --------------------------------------------------
 # LOAD NETWORK CONFIG
@@ -122,13 +127,29 @@ def get_network_sumo_config(scenario):
 def create_network_run_id(
     scenario,
     strategy,
-    seed
+    seed,
+    belief_correction_mode="none",
 ):
+    """
+    Keep original run IDs unchanged unless an ablation mode is active.
+    """
+
+    if belief_correction_mode not in BELIEF_CORRECTION_MODES:
+        raise ValueError(
+            f"Unknown belief-correction mode: {belief_correction_mode}"
+        )
+
+    mode_suffix = (
+        ""
+        if belief_correction_mode == "none"
+        else "__predictive_control"
+    )
 
     return (
         f"network__"
         f"{scenario}__"
-        f"{strategy}__"
+        f"{strategy}"
+        f"{mode_suffix}__"
         f"seed{seed:02d}"
     )
 
@@ -191,7 +212,8 @@ def create_network_baseline_policies(
 # --------------------------------------------------
 
 def create_network_cvo_components(
-    config
+    config,
+    belief_correction_mode="none",
 ):
     """
     Create the independent CVO/control components
@@ -288,6 +310,12 @@ def create_network_cvo_components(
         ]
     )
 
+    belief_corrector = None
+    if belief_correction_mode == "predictive_control":
+        from src.ml.belief_corrector import StaleBeliefCorrector
+
+        belief_corrector = StaleBeliefCorrector()
+
     return {
         "beliefs": beliefs,
         "controllers": controllers,
@@ -296,7 +324,8 @@ def create_network_cvo_components(
             hypothetical_generator
         ),
         "cost_model": cost_model,
-        "planner": planner
+        "planner": planner,
+        "belief_corrector": belief_corrector,
     }
 
 # --------------------------------------------------
@@ -329,7 +358,8 @@ def create_network_budget_manager(
 # --------------------------------------------------
 
 def create_network_loggers(
-    run_directory
+    run_directory,
+    belief_correction_mode="none",
 ):
     """
     Create all network experiment loggers.
@@ -379,12 +409,23 @@ def create_network_loggers(
         )
     )
 
-    return {
+    loggers = {
         "traffic": traffic_logger,
         "acquisition": acquisition_logger,
         "cvo": cvo_logger,
-        "decision": decision_logger
+        "decision": decision_logger,
     }
+
+    if belief_correction_mode == "predictive_control":
+        from src.experiments.network_predictive_belief_logger import (
+            NetworkPredictiveBeliefLogger,
+        )
+
+        loggers["belief_correction"] = NetworkPredictiveBeliefLogger(
+            os.path.join(run_directory, "belief_correction.csv")
+        )
+
+    return loggers
 
 # --------------------------------------------------
 # NETWORK RUN INITIALIZATION
@@ -393,7 +434,8 @@ def create_network_loggers(
 def initialize_network_run(
     scenario,
     strategy,
-    seed
+    seed,
+    belief_correction_mode="none",
 ):
     """
     Initialize one network experiment run.
@@ -430,6 +472,19 @@ def initialize_network_run(
             f"Unknown strategy: {strategy}"
         )
 
+    if belief_correction_mode not in BELIEF_CORRECTION_MODES:
+        raise ValueError(
+            f"Unknown belief-correction mode: {belief_correction_mode}"
+        )
+
+    if (
+        belief_correction_mode == "predictive_control"
+        and strategy != "cvo"
+    ):
+        raise ValueError(
+            "Predictive-control ablation currently requires strategy='cvo'."
+        )
+
     if seed not in config["random"]["seeds"]:
         raise ValueError(
             f"Seed {seed} is not configured."
@@ -442,7 +497,8 @@ def initialize_network_run(
     run_id = create_network_run_id(
         scenario=scenario,
         strategy=strategy,
-        seed=seed
+        seed=seed,
+        belief_correction_mode=belief_correction_mode,
     )
 
     run_directory = get_network_run_directory(
@@ -471,7 +527,8 @@ def initialize_network_run(
 
     cvo_components = (
         create_network_cvo_components(
-            config
+            config,
+            belief_correction_mode=belief_correction_mode,
         )
     )
 
@@ -501,7 +558,8 @@ def initialize_network_run(
     # --------------------------------------------------
 
     loggers = create_network_loggers(
-        run_directory
+        run_directory,
+        belief_correction_mode=belief_correction_mode,
     )
 
     return {
@@ -509,6 +567,9 @@ def initialize_network_run(
         "run_id": run_id,
         "run_directory": run_directory,
         "sumo_cmd": sumo_cmd,
+        "scenario": scenario,
+        "belief_correction_mode": belief_correction_mode,
+        "belief_corrector": cvo_components["belief_corrector"],
 
         "beliefs":
             cvo_components["beliefs"],
@@ -588,6 +649,14 @@ def start_network_sumo(
                 timestamp=current_time
             )
         )
+
+        belief_corrector = run_state.get("belief_corrector")
+        if belief_corrector is not None:
+            belief_corrector.record_observation(
+                intersection_id=intersection_id,
+                state=state,
+                timestamp=current_time,
+            )
 
         # Initialize corresponding signal executor
         run_state["executors"][
@@ -992,7 +1061,8 @@ def run_network_pilot(
 def run_network_experiment(
     scenario,
     strategy,
-    seed
+    seed,
+    belief_correction_mode="none",
 ):
     """
     Run one complete network experiment
@@ -1017,7 +1087,8 @@ def run_network_experiment(
     run_state = initialize_network_run(
         scenario=scenario,
         strategy=strategy,
-        seed=seed
+        seed=seed,
+        belief_correction_mode=belief_correction_mode,
     )
 
     config = run_state["config"]
@@ -1036,6 +1107,10 @@ def run_network_experiment(
 
         print(
             f"Strategy: {strategy}"
+        )
+
+        print(
+            f"Belief correction mode: {belief_correction_mode}"
         )
 
         print(
@@ -1316,6 +1391,14 @@ def run_network_experiment(
                     )
                 )
 
+                belief_corrector = run_state.get("belief_corrector")
+                if belief_corrector is not None:
+                    belief_corrector.record_observation(
+                        intersection_id=intersection_id,
+                        state=state,
+                        timestamp=current_time,
+                    )
+
                 # State-change reference state must
                 # only update after actual acquisition.
                 if strategy == "state_change":
@@ -1332,15 +1415,42 @@ def run_network_experiment(
 
             for intersection_id in INTERSECTIONS:
 
-                desired_action = (
-                    run_state[
-                        "controllers"
-                    ][intersection_id].choose_action(
-                        run_state[
-                            "beliefs"
-                        ][intersection_id]
+                actual_belief = run_state[
+                    "beliefs"
+                ][intersection_id]
+                controller = run_state[
+                    "controllers"
+                ][intersection_id]
+
+                if belief_correction_mode == "predictive_control":
+                    from src.control.predictive_belief import (
+                        build_predictive_control_belief,
                     )
-                )
+
+                    control_belief = build_predictive_control_belief(
+                        actual_belief=actual_belief,
+                        corrector=run_state["belief_corrector"],
+                        intersection_id=intersection_id,
+                        scenario=scenario,
+                        current_time=current_time,
+                    )
+
+                    actual_action = controller.choose_action(actual_belief)
+                    predictive_action = controller.choose_action(control_belief)
+
+                    run_state["loggers"]["belief_correction"].log(
+                        time=current_time,
+                        intersection_id=intersection_id,
+                        observation_age=actual_belief.get_age(current_time),
+                        prediction_used=(control_belief is not actual_belief),
+                        actual_state=actual_belief.state,
+                        predictive_state=control_belief.state,
+                        actual_action=actual_action,
+                        predictive_action=predictive_action,
+                    )
+                    desired_action = predictive_action
+                else:
+                    desired_action = controller.choose_action(actual_belief)
 
                 actual_action = (
                     run_state[
