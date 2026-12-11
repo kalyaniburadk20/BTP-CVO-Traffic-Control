@@ -27,7 +27,11 @@ from src.ml.belief_corrector import DEFAULT_MODEL_PATH  # noqa: E402
 VALIDATION_SEEDS = (4, 5, 6)
 SCENARIOS = ("low", "medium", "high")
 STRATEGY = "cvo"
-BELIEF_CORRECTION_MODE = "predictive_control"
+DEFAULT_BELIEF_CORRECTION_MODE = "predictive_control"
+SUPPORTED_RUN_MODES = (
+    "predictive_control",
+    "predictive_control_rounded",
+)
 EXPECTED_ROWS_PER_LOG = 5 * 599
 REQUIRED_PREDICTIVE_LOGS = (
     "traffic.csv",
@@ -78,7 +82,19 @@ def main() -> None:
         action="store_true",
         help="Execute missing SUMO experiments. Without this flag, only preflight runs.",
     )
+    parser.add_argument(
+        "--mode",
+        choices=SUPPORTED_RUN_MODES,
+        default=DEFAULT_mode,
+        help=(
+            "Control mode to execute. predictive_control uses raw model "
+            "outputs; predictive_control_rounded rounds queue predictions "
+            "to integer vehicle counts."
+        ),
+    )
     args = parser.parse_args()
+
+    mode = args.mode
 
     if not DEFAULT_MODEL_PATH.is_file():
         raise FileNotFoundError(
@@ -114,7 +130,7 @@ def main() -> None:
             scenario=scenario,
             strategy=STRATEGY,
             seed=seed,
-            belief_correction_mode=BELIEF_CORRECTION_MODE,
+            belief_correction_mode=mode,
         )
         predictive_directory = RAW_DIR / predictive_id
 
@@ -135,7 +151,7 @@ def main() -> None:
     print("=" * 72)
     print("PREDICTIVE-BELIEF CONTROL-ONLY ABLATION: PREFLIGHT")
     print("=" * 72)
-    print("Mode:", BELIEF_CORRECTION_MODE)
+    print("Mode:", mode)
     print("Acquisition strategy:", STRATEGY)
     print("Scenarios:", list(SCENARIOS))
     print("Unseen seeds:", list(VALIDATION_SEEDS))
@@ -173,7 +189,7 @@ def main() -> None:
             scenario=scenario,
             strategy=STRATEGY,
             seed=seed,
-            belief_correction_mode=BELIEF_CORRECTION_MODE,
+            belief_correction_mode=mode,
         )
         print(
             f"[{index}/{len(pending_predictive)}] Running "
@@ -186,7 +202,7 @@ def main() -> None:
             scenario=scenario,
             strategy=STRATEGY,
             seed=seed,
-            belief_correction_mode=BELIEF_CORRECTION_MODE,
+            belief_correction_mode=mode,
         )
 
         run_directory = RAW_DIR / run_id

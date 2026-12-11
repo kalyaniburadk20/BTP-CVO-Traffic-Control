@@ -53,6 +53,74 @@ class PredictiveBeliefTests(unittest.TestCase):
         self.assertIsNot(result, self.actual_belief)
         self.assertIs(result.state, self.predicted_state)
 
+
+    def test_default_predictions_remain_fractional(self):
+        fractional_state = FakeTrafficState(
+            north=0.2,
+            south=1.4,
+            east=1.6,
+            west=2.8,
+        )
+        corrector = FakeCorrector(fractional_state)
+
+        result = build_predictive_control_belief(
+            self.actual_belief,
+            corrector,
+            "J1",
+            "low",
+            12.0,
+        )
+
+        self.assertEqual(
+            [
+                result.state.north_queue,
+                result.state.south_queue,
+                result.state.east_queue,
+                result.state.west_queue,
+            ],
+            [0.2, 1.4, 1.6, 2.8],
+        )
+
+    def test_rounded_predictions_are_integer_and_do_not_mutate_model_state(self):
+        fractional_state = FakeTrafficState(
+            north=0.2,
+            south=1.4,
+            east=1.6,
+            west=2.8,
+        )
+        corrector = FakeCorrector(fractional_state)
+
+        result = build_predictive_control_belief(
+            self.actual_belief,
+            corrector,
+            "J1",
+            "low",
+            12.0,
+            round_queues=True,
+        )
+
+        self.assertEqual(
+            [
+                result.state.north_queue,
+                result.state.south_queue,
+                result.state.east_queue,
+                result.state.west_queue,
+            ],
+            [0, 1, 2, 3],
+        )
+        self.assertIsNot(result.state, fractional_state)
+        self.assertEqual(
+            [
+                fractional_state.north_queue,
+                fractional_state.south_queue,
+                fractional_state.east_queue,
+                fractional_state.west_queue,
+            ],
+            [0.2, 1.4, 1.6, 2.8],
+        )
+        self.assertEqual(result.last_observation_time, 10.0)
+
+
     def test_original_timestamp_is_preserved(self):
         corrector = FakeCorrector(self.predicted_state)
 

@@ -24,6 +24,19 @@ class PredictiveNetworkRunIdTests(unittest.TestCase):
             "network__high__cvo__predictive_control__seed04",
         )
 
+
+    def test_rounded_predictive_control_has_separate_directory_name(self):
+        self.assertEqual(
+            create_network_run_id(
+                "high",
+                "cvo",
+                4,
+                belief_correction_mode="predictive_control_rounded",
+            ),
+            "network__high__cvo__predictive_control_rounded__seed04",
+        )
+
+
     def test_invalid_belief_correction_mode_is_rejected(self):
         with self.assertRaises(ValueError):
             create_network_run_id(

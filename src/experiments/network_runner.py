@@ -54,10 +54,12 @@ STRATEGIES = [
     "cvo"
 ]
 
-BELIEF_CORRECTION_MODES = (
-    "none",
+PREDICTIVE_BELIEF_MODES = (
     "predictive_control",
+    "predictive_control_rounded",
 )
+
+BELIEF_CORRECTION_MODES = ("none",) + PREDICTIVE_BELIEF_MODES
 
 
 # --------------------------------------------------
@@ -139,11 +141,11 @@ def create_network_run_id(
             f"Unknown belief-correction mode: {belief_correction_mode}"
         )
 
-    mode_suffix = (
-        ""
-        if belief_correction_mode == "none"
-        else "__predictive_control"
-    )
+    mode_suffix = {
+        "none": "",
+        "predictive_control": "__predictive_control",
+        "predictive_control_rounded": "__predictive_control_rounded",
+    }[belief_correction_mode]
 
     return (
         f"network__"
@@ -311,7 +313,7 @@ def create_network_cvo_components(
     )
 
     belief_corrector = None
-    if belief_correction_mode == "predictive_control":
+    if belief_correction_mode in PREDICTIVE_BELIEF_MODES:
         from src.ml.belief_corrector import StaleBeliefCorrector
 
         belief_corrector = StaleBeliefCorrector()
@@ -416,7 +418,7 @@ def create_network_loggers(
         "decision": decision_logger,
     }
 
-    if belief_correction_mode == "predictive_control":
+    if belief_correction_mode in PREDICTIVE_BELIEF_MODES:
         from src.experiments.network_predictive_belief_logger import (
             NetworkPredictiveBeliefLogger,
         )
@@ -478,7 +480,7 @@ def initialize_network_run(
         )
 
     if (
-        belief_correction_mode == "predictive_control"
+        belief_correction_mode in PREDICTIVE_BELIEF_MODES
         and strategy != "cvo"
     ):
         raise ValueError(
@@ -1422,7 +1424,7 @@ def run_network_experiment(
                     "controllers"
                 ][intersection_id]
 
-                if belief_correction_mode == "predictive_control":
+                if belief_correction_mode in PREDICTIVE_BELIEF_MODES:
                     from src.control.predictive_belief import (
                         build_predictive_control_belief,
                     )
@@ -1433,6 +1435,9 @@ def run_network_experiment(
                         intersection_id=intersection_id,
                         scenario=scenario,
                         current_time=current_time,
+                        round_queues=(
+                            belief_correction_mode == "predictive_control_rounded"
+                        ),
                     )
 
                     actual_action = controller.choose_action(actual_belief)

@@ -1,5 +1,7 @@
 """Build temporary predictive beliefs for signal control."""
 
+import math
+from copy import copy
 from typing import Any
 
 from src.perception.belief import Belief
@@ -11,6 +13,7 @@ def build_predictive_control_belief(
     intersection_id: str,
     scenario: str,
     current_time: float,
+    round_queues: bool = False,
 ) -> Belief:
     """
     Build a temporary belief using predicted queues.
@@ -37,6 +40,21 @@ def build_predictive_control_belief(
 
     if predicted_state is None:
         return actual_belief
+
+    if round_queues:
+        # Queue lengths are integer stopped-vehicle counts. Quantize only the
+        # temporary predicted state used by the controller; keep the corrector
+        # output and original actual belief untouched.
+        predicted_state = copy(predicted_state)
+        for direction in ("north", "south", "east", "west"):
+            queue_value = float(
+                getattr(predicted_state, f"{direction}_queue")
+            )
+            setattr(
+                predicted_state,
+                f"{direction}_queue",
+                int(math.floor(queue_value + 0.5)),
+            )
 
     return Belief(
         state=predicted_state,
