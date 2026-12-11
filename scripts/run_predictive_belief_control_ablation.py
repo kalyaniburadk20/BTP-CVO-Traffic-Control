@@ -85,7 +85,7 @@ def main() -> None:
     parser.add_argument(
         "--mode",
         choices=SUPPORTED_RUN_MODES,
-        default=DEFAULT_mode,
+        default=DEFAULT_BELIEF_CORRECTION_MODE,
         help=(
             "Control mode to execute. predictive_control uses raw model "
             "outputs; predictive_control_rounded rounds queue predictions "
