@@ -19,6 +19,7 @@ The project implements and evaluates adaptive observation-acquisition strategies
 9. [Machine Learning Extensions](#9-machine-learning-extensions)
     - [Local Observation-Cost Measurement](#94-local-observation-cost-measurement)
     - [Learned-CVO Cost-Threshold Sensitivity](#95-learned-cvo-acquisition-cost-threshold-sensitivity)
+    - [Predictive-Belief Control Ablation](#96-predictive-belief-control-ablation)
 10. [Exploratory Reinforcement Learning](#10-exploratory-reinforcement-learning)
 11. [Experimental Visualizations](#11-experimental-visualizations)
 12. [Repository Structure](#12-repository-structure)
@@ -472,6 +473,29 @@ python tests\test_learned_cvo_cost_threshold_sweep.py
 ~~~
 
 The scripts save summary and detailed CSV outputs under **results/processed/ml/cost_sensitivity/**. Both focused threshold-analysis test files passed **4/4 tests** when run. The original 45-run results, the 0.40 baseline configuration, and the saved learned-CVO model were retained unchanged during this analysis.
+
+
+### 9.6 Predictive-Belief Control Ablation
+
+A separate closed-loop ablation evaluates whether a frozen Random Forest stale-belief corrector can improve the queue estimates supplied to the signal controller. This experiment is deliberately isolated from the original CVO acquisition path: the CVO planner continues to use the original belief, while the predictive belief is used only by signal control.
+
+Two controller-input modes are evaluated:
+
+- **Raw predictive control:** uses fractional directional queue estimates from the frozen corrector.
+- **Rounded predictive control:** rounds each predicted directional queue to the nearest nonnegative integer vehicle count before passing it to the controller. This is output quantization of the same frozen model, not a separately trained model.
+
+The paired evaluation contains **27 SUMO runs**: nine original CVO baselines, nine raw predictive-control runs, and nine rounded predictive-control runs. The runs cover low-, medium-, and high-demand scenarios and seeds 4, 5, and 6. Each simulation lasts 600 seconds, with a 60-second warm-up and a measurement window of 60 <= time < 600.
+
+The full methodology, result tables, diagnostic interpretation, reproduction command, and limitations are documented in [docs/predictive_belief_control_ablation.md](docs/predictive_belief_control_ablation.md).
+
+**Main finding:** integer rounding reduced corrected-belief queue MAE relative to stale-belief MAE in all three demand scenarios, whereas raw fractional predictions had higher MAE than stale beliefs. However, improved prediction MAE did not consistently translate into better traffic outcomes: rounded control had mixed queue and waiting-time results, and throughput was slightly lower than baseline in every scenario. These results are descriptive (three seeds per scenario); they do not establish statistical significance or a general traffic-performance improvement.
+
+The analysis script reads the completed logs and writes separate reports under `results/processed/predictive_belief_control_ablation/` without rerunning SUMO or overwriting the original CVO summary:
+
+```powershell
+python scripts\analyze_predictive_belief_control_ablation.py
+python -m pytest tests\test_predictive_belief_control_analysis.py -v
+```
 
 ## 10. Exploratory Reinforcement Learning
 
