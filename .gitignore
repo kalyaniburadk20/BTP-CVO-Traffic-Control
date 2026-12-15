@@ -10,3 +10,11 @@ venv/
 .vscode/
 .DS_Store
 Thumbs.db
+
+.github/modernize/
+*.bak_before_regret
+
+results/raw/*__seed0[4-9]*
+results/raw/*__seed1[0-9]*
+results/processed/ml/regret_scorer_dataset.csv
+btp_raw_runs_*.zip
