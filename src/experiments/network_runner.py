@@ -51,8 +51,12 @@ STRATEGIES = [
     "periodic",
     "state_change",
     "aoi",
-    "cvo"
+    "cvo",
+    "regret"
 ]
+
+# Strategies that use the CVO-style planner / logging pipeline.
+CVO_FAMILY = ("cvo", "regret")
 
 PREDICTIVE_BELIEF_MODES = (
     "predictive_control",
@@ -481,7 +485,7 @@ def initialize_network_run(
 
     if (
         belief_correction_mode in PREDICTIVE_BELIEF_MODES
-        and strategy != "cvo"
+        and strategy not in CVO_FAMILY
     ):
         raise ValueError(
             "Predictive-control ablation currently requires strategy='cvo'."
@@ -541,12 +545,24 @@ def initialize_network_run(
     )
 
     # --------------------------------------------------
+    # REGRET SCORER (learned observation scoring)
+    # --------------------------------------------------
+
+    regret_scorer = None
+
+    if strategy == "regret":
+
+        from src.acquisition.regret_scorer import RegretScorer
+
+        regret_scorer = RegretScorer()
+
+    # --------------------------------------------------
     # BASELINE POLICIES
     # --------------------------------------------------
 
     baseline_policies = None
 
-    if strategy != "cvo":
+    if strategy not in CVO_FAMILY:
 
         baseline_policies = (
             create_network_baseline_policies(
@@ -598,6 +614,9 @@ def initialize_network_run(
 
         "baseline_policies":
             baseline_policies,
+
+        "regret_scorer":
+            regret_scorer,
 
         "loggers":
             loggers
@@ -1164,7 +1183,17 @@ def run_network_experiment(
             # CVO VALUES
             # --------------------------------------------------
 
-            if strategy == "cvo":
+            if strategy in CVO_FAMILY:
+
+                regret_scores = None
+
+                if strategy == "regret":
+                    regret_scores = run_state[
+                        "regret_scorer"
+                    ].score_normalized(
+                        run_state["beliefs"],
+                        current_time
+                    )
 
                 for intersection_id in INTERSECTIONS:
 
@@ -1201,6 +1230,9 @@ def run_network_experiment(
                         hypothetical_belief=hypothetical_belief,
                         controller=controller
                     )
+
+                    if strategy == "regret":
+                        cvo = regret_scores[intersection_id]
 
                     decision_margin = (
                         calculate_decision_margin(
@@ -1277,6 +1309,15 @@ def run_network_experiment(
                     cost_results[
                         intersection_id
                     ] = cost_result
+
+                if strategy == "regret":
+                    regret_threshold = config.get(
+                        "regret", {}
+                    ).get("threshold", 0.0)
+                    cost_values = {
+                        i: regret_threshold
+                        for i in INTERSECTIONS
+                    }
 
                 selected = (
                     run_state[
@@ -1476,7 +1517,7 @@ def run_network_experiment(
                     )
                 )
 
-                if strategy == "cvo":
+                if strategy in CVO_FAMILY:
 
                     run_state[
                         "loggers"
