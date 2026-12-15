@@ -794,10 +794,13 @@ Potential future research directions include:
 
 ---
 
-## Project Summary
+## 18. Final 10-Seed Evaluation
 
-This project implements and evaluates a CVO-based adaptive observation-acquisition framework in a five-intersection SUMO traffic network.
+Evaluated on 10 unseen seeds (7-16) with paired comparisons (95% CI). Earlier 3-seed observations are superseded.
 
-Its central experimental finding is that CVO-based acquisition reduces observation frequency relative to Always-Acquire by approximately **14–21%** across the three evaluated traffic scenarios, while maintaining broadly comparable throughput in the reported experiments.
+- Observation rate matters: 20% vs 40% observation raises queue ~15% in medium/high demand.
+- At equal budget, round-robin ("Always") is as good as the learned regret scheduler and the ML belief corrector.
+- Original CVO saves 15-23% of observations vs Always (40%) but costs +19% (medium) and +26.7% (high) queue.
+- Full tables and figure: results/processed/final_summary.csv and final_tradeoff.png
 
 Traffic prediction, learned CVO and single-agent DQN are included as additional exploratory research extensions, with their evaluation outcomes and limitations reported separately. A separate nine-run local cost-measurement campaign and nine-run counterfactual learned-CVO threshold sweep quantify software-side observation costs and acquisition-selection sensitivity; the existing 0.40 baseline remains unchanged, and no closed-loop traffic-performance claim is made for alternative thresholds.
