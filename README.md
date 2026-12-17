@@ -56,6 +56,21 @@ The central principle is to prioritize observations that can influence control d
 
 ---
 
+## Interactive Results Dashboard
+
+Explore the live interactive dashboard to analyze the trade-off between sensor observation frequency and traffic-control performance.
+
+**[🚀 Open Live Dashboard](https://kalyaniburadk20.github.io/BTP-CVO-Traffic-Control/)**
+
+The dashboard provides:
+- Interactive Low, Medium, and High traffic-demand scenarios.
+- Observation rate vs. average queue length.
+- Observation rate vs. average waiting time.
+- Comparison of nine observation-acquisition strategies.
+- Statistical comparisons against Always 20% and Always 40% baselines.
+
+
+
 ## 2. System Architecture
 
 The project is organized into seven primary Python modules.
