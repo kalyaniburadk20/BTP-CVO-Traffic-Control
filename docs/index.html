@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Sensor Reading vs Traffic Performance: Results Dashboard</title>
+<meta name="claude:search" content="Interactive dashboard for a traffic-signal simulation study on how often and how smartly sensors are read. Pick a demand level and metric to see observation rate against queue length or waiting time, with confidence intervals and paired comparisons against a round-robin baseline. Looks like a clean analytics results explorer.">
+<style>
+:root{--bg:#f7f8fa;--card:#fff;--ink:#1b2430;--mut:#667085;--line:#e3e7ee;--good:#117a45;--bad:#c0392b;--acc:#2455c3;--chip:#eef2fb;
+box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#10141b;--card:#181e28;--ink:#e8ecf3;--mut:#9aa6b8;--line:#2a3342;--good:#4cc38a;--bad:#ff7b6b;--acc:#7aa2ff;--chip:#1f2a3f}}
+:root[data-theme="dark"]{--bg:#10141b;--card:#181e28;--ink:#e8ecf3;--mut:#9aa6b8;--line:#2a3342;--good:#4cc38a;--bad:#ff7b6b;--acc:#7aa2ff;--chip:#1f2a3f}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+main{max-width:980px;margin:0 auto;padding:18px 14px 40px}
+h1{font-size:1.35rem;margin:0 0 4px}
+.sub{color:var(--mut);margin:0 0 14px}
+.bar{display:flex;flex-wrap:wrap;gap:10px;margin-bottom:12px}
+.grp{display:flex;gap:4px;background:var(--chip);padding:3px;border-radius:10px}
+button{font:inherit;border:0;background:transparent;color:var(--ink);padding:6px 12px;border-radius:8px;cursor:pointer}
+button[aria-pressed="true"]{background:var(--acc);color:#fff}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:10px;margin-bottom:12px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 14px}
+.card h2{font-size:.95rem;margin:0 0 6px}
+.k{display:flex;justify-content:space-between;gap:8px;font-size:.9rem;padding:2px 0}
+.k b{font-variant-numeric:tabular-nums}
+.sc{overflow-x:auto}
+svg{width:100%;height:auto;min-width:520px;display:block}
+.leg{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:.82rem;color:var(--mut);margin-top:6px}
+.leg i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:5px}
+table{width:100%;border-collapse:collapse;font-size:.88rem;font-variant-numeric:tabular-nums}
+th,td{text-align:right;padding:6px 8px;border-bottom:1px solid var(--line);white-space:nowrap}
+th:first-child,td:first-child{text-align:left}
+th{color:var(--mut);font-weight:600}
+.good{color:var(--good);font-weight:600}.bad{color:var(--bad);font-weight:600}.nd{color:var(--mut)}
+.note{color:var(--mut);font-size:.82rem;margin-top:10px}
+</style>
+</head>
+<body>
+<main>
+<h1>How often should a traffic signal read its sensors?</h1>
+<p class="sub">Results of a simulation study: 5 junctions, 3 demand levels, 9 strategies, 10 unseen random seeds per cell (387 runs in total across the study). Lower queue and waiting time are better.</p>
+<div class="bar">
+ <div class="grp" id="gS" role="group" aria-label="Demand level"></div>
+ <div class="grp" id="gM" role="group" aria-label="Metric"></div>
+ <div class="grp" id="gR" role="group" aria-label="Compare against"></div>
+</div>
+<div class="kpis">
+ <div class="card"><h2>Cost of halving observations</h2><div id="k1"></div></div>
+ <div class="card"><h2>Original CVO rule: saved vs cost</h2><div id="k2"></div></div>
+</div>
+<div class="card sc"><h2 id="ct"></h2><div id="chart"></div><div class="leg" id="leg"></div></div>
+<div class="card" style="margin-top:12px;overflow-x:auto"><table id="tb"></table></div>
+<p class="note">Values are means across 10 seeds (± is the 95% confidence interval). The % columns are paired differences against the chosen baseline on the same scenario and seed; * means the 95% interval excludes zero (a demonstrated difference). Green = significantly better, red = significantly worse, grey = no demonstrated difference. “Always” reads the junctions in turn at the stated rate; “Regret scheduler” is a gradient-boosting model that picks which junction to refresh; “CVO original” is the starting rule of the thesis. Observation rate = share of junction-steps that received a fresh reading.</p>
+</main>
+<script>
+const NAMES=['Always (20%)','Always (40%)','Regret scheduler (20%)','Regret scheduler (40%)','Regret + ML corrector (20%)','CVO original','Periodic','State-change','AoI'];
+const COL=['#1f77b4','#08306b','#ff7f0e','#a63603','#2ca02c','#d62728','#7f7f7f','#8c564b','#9467bd'];
+// [acq, queue, queueCI, wait, waitCI, q%vs40, w%vs40, sigQ40, sigW40, q%vs20, w%vs20, sigQ20, sigW20]
+const N=null;
+const D={
+low:[[20,.2023,.016,1.795,.30,7.7,6.0,0,0,N,N,0,0],[40,.1879,.015,1.693,.35,N,N,0,0,-7.1,-5.7,0,0],[20,.2040,.014,2.133,.27,8.6,26.0,0,0,.8,18.8,0,1],[39.91,.1900,.012,1.905,.24,1.1,12.5,0,0,-6.1,6.1,0,0],[20,.2054,.014,2.077,.32,9.3,22.7,0,0,1.5,15.7,0,1],[34.05,.2102,.014,2.025,.34,11.9,19.6,0,0,3.9,12.8,0,0],[10,.2261,.019,2.241,.39,20.4,32.3,1,1,11.8,24.8,0,0],[10,.2239,.017,1.915,.35,19.2,13.1,1,0,10.7,6.7,0,0],[10,.2169,.018,1.936,.41,15.5,14.3,1,0,7.2,7.9,0,0]],
+medium:[[20,.4219,.027,4.323,.66,15.6,21.8,1,1,N,N,0,0],[40,.3650,.017,3.548,.50,N,N,0,0,-13.5,-17.9,1,1],[20,.4357,.020,4.807,.50,19.4,35.5,1,1,3.3,11.2,0,0],[39.91,.3722,.035,3.555,.82,2.0,.2,0,0,-11.8,-17.8,1,0],[19.99,.4220,.035,4.063,.64,15.6,14.5,1,0,0,-6.0,0,0],[34.29,.4344,.037,4.322,.66,19.0,21.8,1,1,3.0,0,0,0],[10,.4908,.035,4.973,.68,34.5,40.2,1,1,16.3,15.0,1,0],[10,.4464,.032,4.210,.66,22.3,18.6,1,0,5.8,-2.6,0,0],[10,.4311,.030,3.952,.55,18.1,11.4,1,0,2.2,-8.6,0,0]],
+high:[[20,.8753,.046,8.215,.94,15.1,15.7,1,0,N,N,0,0],[40,.7604,.024,7.098,.59,N,N,0,0,-13.1,-13.6,1,0],[20,.8664,.060,8.174,1.08,13.9,15.2,1,0,-1.0,-.5,0,0],[39.83,.7891,.053,7.980,1.11,3.8,12.4,0,0,-9.8,-2.9,1,0],[20,.9049,.069,8.430,1.24,19.0,18.8,1,0,3.4,2.6,0,0],[30.93,.9634,.063,9.334,1.25,26.7,31.5,1,1,10.1,13.6,0,0],[10,1.0539,.079,10.108,1.51,38.6,42.4,1,1,20.4,23.0,1,1],[10,1.0719,.072,10.261,1.09,41.0,44.6,1,1,22.5,24.9,1,1],[10,1.0807,.041,10.582,.90,42.1,49.1,1,1,23.5,28.8,1,1]]};
+const CVO={low:[14.9,11.9],medium:[14.3,19.0],high:[22.7,26.7]};
+const SCN=[['low','Low demand'],['medium','Medium demand'],['high','High demand']];
+let sc='high',m='q',ref=40;
+const $=id=>document.getElementById(id);
+function pct(v,s){return (v>0?'+':'')+v.toFixed(1)+'%'+(s?'*':'')}
+function cls(v,s){return !s?'nd':(v<0?'good':'bad')}
+function btns(el,items,get,set){el.innerHTML='';items.forEach(([k,l])=>{const b=document.createElement('button');b.textContent=l;b.setAttribute('aria-pressed',String(get()===k));b.onclick=()=>{set(k);render()};el.appendChild(b)})}
+function kpis(){
+ const qi=m==='q'?5:6,si=m==='q'?7:8;
+ $('k1').innerHTML=SCN.map(([k,l])=>{const r=D[k][0];return `<div class="k"><span>${l}</span><b class="${cls(r[qi],r[si])}">${pct(r[qi],r[si])} ${m==='q'?'queue':'waiting'}</b></div>`}).join('')+'<div class="note">Round-robin at 20% vs 40% observation, paired by seed.</div>';
+ $('k2').innerHTML=SCN.map(([k,l])=>`<div class="k"><span>${l}</span><b>${CVO[k][0].toFixed(1)}% fewer reads, +${CVO[k][1].toFixed(1)}% queue</b></div>`).join('')+'<div class="note">Against round-robin at 40% observation.</div>';
+}
+function chart(){
+ const rows=D[sc],vi=m==='q'?1:3,ci=m==='q'?2:4;
+ const W=640,H=300,L=58,R=16,T=14,B=44;
+ const ymax=Math.max(...rows.map(r=>r[vi]+r[ci]))*1.08;
+ const X=v=>L+v/45*(W-L-R),Y=v=>H-B-v/ymax*(H-T-B);
+ let s=`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Observation rate versus ${m==='q'?'average queue':'average waiting time'}">`;
+ for(let i=0;i<=4;i++){const v=ymax*i/4;s+=`<line x1="${L}" x2="${W-R}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--line)"/><text x="${L-6}" y="${Y(v)+4}" text-anchor="end" font-size="11" fill="var(--mut)">${v.toFixed(m==='q'?2:1)}</text>`}
+ [0,10,20,30,40].forEach(v=>{s+=`<text x="${X(v)}" y="${H-B+16}" text-anchor="middle" font-size="11" fill="var(--mut)">${v}%</text>`});
+ s+=`<text x="${(L+W-R)/2}" y="${H-6}" text-anchor="middle" font-size="12" fill="var(--mut)">Observation rate (share of junction-steps with a fresh reading)</text>`;
+ rows.forEach((r,i)=>{const x=X(r[0]),y=Y(r[vi]);
+  s+=`<line x1="${x}" x2="${x}" y1="${Y(r[vi]-r[ci])}" y2="${Y(r[vi]+r[ci])}" stroke="${COL[i]}" stroke-width="2"/><circle cx="${x}" cy="${y}" r="6" fill="${COL[i]}"><title>${NAMES[i]}: ${r[vi]}${m==='q'?'':' s'} ± ${r[ci]} at ${r[0]}% observation</title></circle>`});
+ $('chart').innerHTML=s+'</svg>';
+ $('ct').textContent=(m==='q'?'Average queue (vehicles)':'Average waiting time (s)')+' — '+SCN.find(x=>x[0]===sc)[1].toLowerCase();
+ $('leg').innerHTML=NAMES.map((n,i)=>`<span><i style="background:${COL[i]}"></i>${n}</span>`).join('');
+}
+function table(){
+ const rows=D[sc],o=ref===40?5:9,refName=ref===40?'Always (40%)':'Always (20%)';
+ let h=`<tr><th>Strategy</th><th>Obs. rate</th><th>Queue</th><th>vs ${refName}</th><th>Waiting (s)</th><th>vs ${refName}</th></tr>`;
+ rows.forEach((r,i)=>{
+  const cell=(a,b)=>r[a]===null?'<td class="nd">baseline</td>':`<td class="${cls(r[a],r[b])}">${pct(r[a],r[b])}</td>`;
+  h+=`<tr><td><i style="display:inline-block;width:9px;height:9px;border-radius:50%;background:${COL[i]};margin-right:6px"></i>${NAMES[i]}</td><td>${r[0].toFixed(1)}%</td><td>${r[1].toFixed(4)} ± ${r[2].toFixed(3)}</td>${cell(o,o+2)}<td>${r[3].toFixed(2)} ± ${r[4].toFixed(2)}</td>${cell(o+1,o+3)}</tr>`});
+ $('tb').innerHTML=h;
+}
+function render(){
+ btns($('gS'),SCN,()=>sc,v=>sc=v);
+ btns($('gM'),[['q','Queue'],['w','Waiting time']],()=>m,v=>m=v);
+ btns($('gR'),[[40,'vs Always 40%'],[20,'vs Always 20%']],()=>ref,v=>ref=v);
+ kpis();chart();table();
+}
+render();
+</script>
+</body>
+</html>

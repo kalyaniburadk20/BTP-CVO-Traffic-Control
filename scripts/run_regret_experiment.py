@@ -59,11 +59,35 @@ def run_dir(scenario, strategy, seed) -> Path:
         belief_correction_mode=_MODE["value"])
 
 
-def is_complete(directory: Path) -> bool:
-    for name in ("traffic.csv", "acquisition.csv"):
-        path = directory / name
-        if not path.is_file() or len(read_csv(path)) != EXPECTED_ROWS:
+def is_complete(directory: Path, strategy=None, belief_correction_mode="none") -> bool:
+    """Return True only when every log required by this run is complete.
+
+    Baseline runs require traffic/acquisition logs. CVO-family runs also
+    require CVO/decision logs; predictive-control runs require their
+    belief-correction log as well. Row counts are checked without requiring
+    a particular CSV schema, so already-completed legacy results remain valid.
+    """
+    required_files = ["traffic.csv", "acquisition.csv"]
+
+    if strategy in ("cvo", "regret"):
+        required_files.extend(("cvo.csv", "decision.csv"))
+        if belief_correction_mode in (
+            "predictive_control",
+            "predictive_control_rounded",
+        ):
+            required_files.append("belief_correction.csv")
+
+    for filename in required_files:
+        path = directory / filename
+        if not path.is_file():
             return False
+        try:
+            row_count = len(read_csv(path))
+        except (OSError, csv.Error, UnicodeError, ValueError):
+            return False
+        if row_count != EXPECTED_ROWS:
+            return False
+
     return True
 
 
@@ -96,7 +120,7 @@ def print_comparison(scenario, seed, focus):
           f"{'avg wait':>11}{'throughput':>12}")
     for strategy in ALL_STRATEGIES:
         directory = run_dir(scenario, strategy, seed)
-        if not directory.is_dir() or not is_complete(directory):
+        if not directory.is_dir() or not is_complete(directory, strategy, _MODE["value"]):
             continue
         m = metrics(directory)
         if m is None:
@@ -162,11 +186,14 @@ def main():
     for scenario, strategy, seed in plan:
         directory = run_dir(scenario, strategy, seed)
         if directory.exists():
-            if is_complete(directory):
+            if is_complete(directory, strategy, _MODE["value"]):
                 done.append((scenario, strategy, seed))
                 continue
-            sys.exit(f"Incomplete run folder found; delete it to redo: "
-                     f"{directory}")
+            sys.exit(
+                f"Incomplete run folder found (a required log is missing or truncated): {directory}\n"
+                "Nothing was changed. Preserve this folder and inspect or back it up "
+                "before deciding how to recover."
+            )
         pending.append((scenario, strategy, seed))
 
     print("=" * 72)
@@ -200,7 +227,7 @@ def main():
                 scenario=scenario, strategy=strategy, seed=seed,
                 belief_correction_mode=args.belief_correction)
             directory = run_dir(scenario, strategy, seed)
-            if not is_complete(directory):
+            if not is_complete(directory, strategy, _MODE["value"]):
                 sys.exit(f"Run finished but logs are incomplete: {directory}")
         print(f"\nAll {len(pending)} runs finished in "
               f"{(time.perf_counter() - started_all) / 60:.1f} min.")

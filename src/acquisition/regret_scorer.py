@@ -11,6 +11,7 @@ Run the self-test (parity check against the offline dataset):
 
     python -m src.acquisition.regret_scorer
 """
+import argparse
 from pathlib import Path
 
 import joblib
@@ -105,16 +106,18 @@ class RegretScorer:
 # ----------------------------------------------------------------------
 # SELF-TEST: replay logged beliefs and compare with offline predictions
 # ----------------------------------------------------------------------
-def _self_test():
+def _self_test(
+    model_path=MODEL_PATH,
+    dataset_path=Path("results/processed/ml/regret_scorer_dataset.csv"),
+):
     import json
     import time
     from types import SimpleNamespace
 
     from src.perception.belief import Belief
 
-    dataset_path = Path("results/processed/ml/regret_scorer_dataset.csv")
     dataset = pd.read_csv(dataset_path)
-    scorer = RegretScorer()
+    scorer = RegretScorer(model_path=model_path)
 
     run_ids = (
         dataset.drop_duplicates("scenario")
@@ -147,10 +150,10 @@ def _self_test():
             max_diff = max(
                 max_diff, max(abs(live[i] - off[i]) for i in beliefs)
             )
-            # Ranking agreement (ignore ties by comparing score values).
-            lv = sorted(live.values(), reverse=True)[:2]
-            ov = sorted(off.values(), reverse=True)[:2]
-            top2_same += int(np.allclose(lv, ov))
+            # Compare the identities selected by the top-two ranking.
+            live_top2 = set(sorted(live, key=live.get, reverse=True)[:2])
+            offline_top2 = set(sorted(off, key=off.get, reverse=True)[:2])
+            top2_same += int(live_top2 == offline_top2)
 
     print(f"runs replayed        : {run_ids}")
     print(f"timesteps compared   : {steps}")
@@ -162,4 +165,13 @@ def _self_test():
 
 
 if __name__ == "__main__":
-    _self_test()
+    parser = argparse.ArgumentParser(
+        description="Replay the logged beliefs and verify live/offline regret-score parity."
+    )
+    parser.add_argument("--model-path", type=Path, default=MODEL_PATH)
+    parser.add_argument(
+        "--dataset-path", type=Path,
+        default=Path("results/processed/ml/regret_scorer_dataset.csv"),
+    )
+    args = parser.parse_args()
+    _self_test(model_path=args.model_path, dataset_path=args.dataset_path)

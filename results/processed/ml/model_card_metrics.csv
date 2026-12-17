@@ -1,0 +1,96 @@
+section,name,metric,mean,sd
+model_comparison,Random,capture@1,20.219235476063457,0.3384655752537854
+model_comparison,Random,capture@2,39.86528363124253,1.2192556099839207
+model_comparison,Random,capture@3,56.604373968687575,2.228482133821941
+model_comparison,Random,roc_auc,0.5006806762221467,0.001565628275352088
+model_comparison,Random,mae,,
+model_comparison,Age only (oldest first),capture@1,40.54244437377671,1.1606930759339193
+model_comparison,Age only (oldest first),capture@2,69.46564021368135,1.3535371634371185
+model_comparison,Age only (oldest first),capture@3,88.08456511580778,0.5930931209245827
+model_comparison,Age only (oldest first),roc_auc,0.7029272111742859,0.013980436086243048
+model_comparison,Age only (oldest first),mae,,
+model_comparison,"Original CVO (flag, margin)",capture@1,14.507368518086844,3.2907087914155144
+model_comparison,"Original CVO (flag, margin)",capture@2,34.486593528043635,0.8659900570348271
+model_comparison,"Original CVO (flag, margin)",capture@3,59.95701018550446,3.1428376580851944
+model_comparison,"Original CVO (flag, margin)",roc_auc,0.49686819506718805,0.024024584472669894
+model_comparison,"Original CVO (flag, margin)",mae,,
+model_comparison,Ridge (linear),capture@1,48.06982005297101,1.7317271953149354
+model_comparison,Ridge (linear),capture@2,74.85292215634566,1.9509143737292434
+model_comparison,Ridge (linear),capture@3,89.94778117793847,1.34375948452622
+model_comparison,Ridge (linear),roc_auc,0.7542665475363667,0.014317585070990992
+model_comparison,Ridge (linear),mae,0.16908617399618864,0.0066425458820619085
+model_comparison,Random forest,capture@1,51.999318478379685,2.9999024271188723
+model_comparison,Random forest,capture@2,76.78658253068772,1.8319784995595207
+model_comparison,Random forest,capture@3,90.60762749795755,0.6189899625411153
+model_comparison,Random forest,roc_auc,0.7761716444752955,0.021495513891678836
+model_comparison,Random forest,mae,0.1483619584636551,0.005330690860913257
+model_comparison,Gradient boosting (used),capture@1,51.06520770066471,2.261309794405524
+model_comparison,Gradient boosting (used),capture@2,78.24357744898248,2.866884850845658
+model_comparison,Gradient boosting (used),capture@3,91.1137086054848,2.532233819239556
+model_comparison,Gradient boosting (used),roc_auc,0.787921589619759,0.0018822205938630956
+model_comparison,Gradient boosting (used),mae,0.15349891831498344,0.00496563340132087
+model_comparison,XGBoost,capture@1,52.944520945991066,3.9540612256305057
+model_comparison,XGBoost,capture@2,78.02501389564328,2.752895924434176
+model_comparison,XGBoost,capture@3,91.37634681407262,2.068365367859217
+model_comparison,XGBoost,roc_auc,0.7844995676291678,0.0033797275770133524
+model_comparison,XGBoost,mae,0.15421067736331126,0.004489417247414297
+model_comparison,Oracle (hindsight),capture@1,90.10094232197132,2.3111048807960284
+model_comparison,Oracle (hindsight),capture@2,99.20830291269398,0.22326684456266788
+model_comparison,Oracle (hindsight),capture@3,99.96446339729921,0.06155120140614515
+model_comparison,Oracle (hindsight),roc_auc,1.0,0.0
+model_comparison,Oracle (hindsight),mae,0.0,0.0
+ablation,age,capture@1,40.97478527228137,1.949384804040967
+ablation,age,capture@2,69.6700007108148,1.2204738354492422
+ablation,age,capture@3,88.5962268229069,0.5676743070890315
+ablation,age,roc_auc,0.7007475545911404,0.015428048031692348
+ablation,+ queues/waiting/vehicles,capture@1,44.83217199103364,1.2402971172580344
+ablation,+ queues/waiting/vehicles,capture@2,72.98072367897883,3.07454366196833
+ablation,+ queues/waiting/vehicles,capture@3,88.83548923711366,2.0895442760601264
+ablation,+ queues/waiting/vehicles,roc_auc,0.7458580217984311,0.004423195951398473
+ablation,+ signal phase/margin,capture@1,49.34783776177576,4.334729895890653
+ablation,+ signal phase/margin,capture@2,78.45740858106552,2.8795958429978206
+ablation,+ signal phase/margin,capture@3,91.25505317747043,1.55051281722459
+ablation,+ signal phase/margin,roc_auc,0.7723330014683234,0.009163521053719769
+ablation,+ intersection id,capture@1,51.61314826992725,2.3516431515609293
+ablation,+ intersection id,capture@2,78.39221387201013,3.7415002086116753
+ablation,+ intersection id,capture@3,92.14570081581515,2.409692968967385
+ablation,+ intersection id,roc_auc,0.786598301785848,0.005998286885349023
+ablation,+ network context,capture@1,51.110559174587614,2.2572297787323503
+ablation,+ network context,capture@2,78.20804084628169,2.8335041973821187
+ablation,+ network context,capture@3,91.15906007940771,2.5455309208249317
+ablation,+ network context,roc_auc,0.7880687482262038,0.001906822439470923
+permutation_importance,belief_age,capture@2_drop_pts,23.863491120152275,1.5976501952245747
+permutation_importance,decision_margin,capture@2_drop_pts,11.14341321683583,1.7688438181261508
+permutation_importance,current_vehicle_count,capture@2_drop_pts,6.289007369055952,2.1295935978362674
+permutation_importance,current_current_phase,capture@2_drop_pts,4.915484119909075,1.9824547981291267
+permutation_importance,iid,capture@2_drop_pts,3.951533022312549,0.9488454197285211
+permutation_importance,current_north_queue,capture@2_drop_pts,3.785602864045783,0.6720146950333883
+permutation_importance,current_west_waiting,capture@2_drop_pts,3.0117191763518267,1.101049134775667
+permutation_importance,current_west_queue,capture@2_drop_pts,2.1173365744502335,1.1342325788480099
+permutation_importance,current_north_waiting,capture@2_drop_pts,1.9650103688764704,0.7008362655640508
+permutation_importance,others_q,capture@2_drop_pts,1.0419863161116685,1.0228800717416318
+permutation_importance,current_east_waiting,capture@2_drop_pts,0.9422642124275408,0.07036690055051693
+permutation_importance,others_age,capture@2_drop_pts,0.3180729918261238,0.19840694003866305
+permutation_importance,current_south_queue,capture@2_drop_pts,0.106992108962695,0.16661413527706834
+permutation_importance,current_south_waiting,capture@2_drop_pts,0.07752018809202177,0.17346804729152407
+permutation_importance,current_east_queue,capture@2_drop_pts,-0.07978122460895538,0.18725339606064234
+learning_curve,1 training seed(s),capture@1,49.44783260650658,2.8192163151055523
+learning_curve,1 training seed(s),capture@2,76.33957311226744,3.0630773011213237
+learning_curve,1 training seed(s),capture@3,89.52927510212686,1.745511122289649
+learning_curve,1 training seed(s),roc_auc,0.7628651112702874,0.010670188734451021
+learning_curve,2 training seed(s),capture@1,51.0553928294426,2.3244485254184344
+learning_curve,2 training seed(s),capture@2,78.2843272452335,2.7964285380919813
+learning_curve,2 training seed(s),capture@3,91.1137086054848,2.532233819239556
+learning_curve,2 training seed(s),roc_auc,0.7880245107676682,0.0018475456621614556
+per_scenario,high/Random,capture@2,38.27715355805243,
+per_scenario,high/Age only,capture@2,69.812734082397,
+per_scenario,high/Gradient boosting,capture@2,81.04868913857678,
+per_scenario,high/Oracle,capture@2,98.80149812734082,
+per_scenario,low/Random,capture@2,40.63205417607224,
+per_scenario,low/Age only,capture@2,65.91422121896161,
+per_scenario,low/Gradient boosting,capture@2,71.78329571106094,
+per_scenario,low/Oracle,capture@2,100.0,
+per_scenario,medium/Random,capture@2,39.83169705469846,
+per_scenario,medium/Age only,capture@2,72.23001402524544,
+per_scenario,medium/Gradient boosting,capture@2,77.13884992987377,
+per_scenario,medium/Oracle,capture@2,99.4389901823282,

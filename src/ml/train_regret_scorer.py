@@ -8,11 +8,15 @@ from the true (fresh) queues; 0 when the two actions agree.
 Run from the repository root:
     python -m src.ml.train_regret_scorer
 
-Outputs (all new files; existing files are never overwritten):
-    results/processed/ml/regret_scorer_dataset.csv
-    results/processed/ml/regret_scorer_capture.csv
-    results/processed/ml/regret_scorer_hgb.joblib
+To reproduce without touching the committed outputs, use a new directory:
+    python -m src.ml.train_regret_scorer --output-dir results/processed/ml/reproduction
+
+Outputs (existing files are never overwritten):
+    <output-dir>/regret_scorer_dataset.csv
+    <output-dir>/regret_scorer_capture.csv
+    <output-dir>/regret_scorer_hgb.joblib
 """
+import argparse
 from pathlib import Path
 
 import joblib
@@ -48,8 +52,8 @@ def refuse_overwrite(*paths):
             raise FileExistsError(f"Refusing to overwrite existing file: {p}")
 
 
-def build_dataset():
-    fresh = pd.read_csv(FRESH_DATASET)
+def build_dataset(fresh_dataset=FRESH_DATASET):
+    fresh = pd.read_csv(fresh_dataset)
     parts = []
     for run_id, g in fresh.groupby("run_id"):
         traffic = pd.read_csv(RAW_DIR / run_id / "traffic.csv")[
@@ -96,12 +100,31 @@ def make_model(depth=4, iters=200, lr=0.05):
     )
 
 
-def main():
-    refuse_overwrite(REGRET_DATASET, CAPTURE_PATH, MODEL_PATH)
+def main(argv=None):
+    parser = argparse.ArgumentParser(
+        description="Train the stale-belief regret scorer without overwriting existing artifacts."
+    )
+    parser.add_argument(
+        "--fresh-dataset", type=Path, default=FRESH_DATASET,
+        help="input dataset generated from the original CVO runs",
+    )
+    parser.add_argument(
+        "--output-dir", type=Path, default=OUT_DIR,
+        help=("directory for the generated dataset, capture report, and model; "
+              "existing files are never overwritten"),
+    )
+    args = parser.parse_args(argv)
+
+    output_dir = args.output_dir
+    output_dir.mkdir(parents=True, exist_ok=True)
+    regret_dataset = output_dir / REGRET_DATASET.name
+    capture_path = output_dir / CAPTURE_PATH.name
+    model_path = output_dir / MODEL_PATH.name
+    refuse_overwrite(regret_dataset, capture_path, model_path)
     rng = np.random.default_rng(0)
 
-    d = build_dataset()
-    d.to_csv(REGRET_DATASET, index=False)
+    d = build_dataset(args.fresh_dataset)
+    d.to_csv(regret_dataset, index=False)
 
     n_pos = int((d.regret > 0).sum())
     print(f"rows: {len(d)}  runs: {d.run_id.nunique()}  seeds: "
@@ -133,7 +156,7 @@ def main():
                 })
 
     cap = pd.DataFrame(records)
-    cap.to_csv(CAPTURE_PATH, index=False)
+    cap.to_csv(capture_path, index=False)
 
     summary = (cap.groupby(["budget_k", "policy"]).capture_pct
                   .agg(["mean", "std"]).round(1).reset_index())
@@ -148,9 +171,9 @@ def main():
     # Final model on all seeds, saved for the planner integration (next step).
     final = make_model().fit(d[FEATURES], d.regret)
     joblib.dump({"model": final, "features": FEATURES, "target": "regret"},
-                MODEL_PATH)
-    print(f"\nsaved: {REGRET_DATASET}\nsaved: {CAPTURE_PATH}\n"
-          f"saved: {MODEL_PATH}")
+                model_path)
+    print(f"\nsaved: {regret_dataset}\nsaved: {capture_path}\n"
+          f"saved: {model_path}")
 
 
 if __name__ == "__main__":
