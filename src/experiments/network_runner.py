@@ -1172,6 +1172,7 @@ def run_network_experiment(
             )
 
             cvo_values = {}
+            binary_cvo_values = {}
             cost_values = {}
             decision_margins = {}
 
@@ -1225,14 +1226,18 @@ def run_network_experiment(
                         )
                     )
 
-                    cvo = calculate_cvo(
+                    binary_cvo = calculate_cvo(
                         current_belief=belief,
                         hypothetical_belief=hypothetical_belief,
                         controller=controller
                     )
 
+                    # Use learned regret only as the planner score for the
+                    # regret strategy. Preserve binary CVO separately.
+                    planner_score = binary_cvo
+
                     if strategy == "regret":
-                        cvo = regret_scores[intersection_id]
+                        planner_score = regret_scores[intersection_id]
 
                     decision_margin = (
                         calculate_decision_margin(
@@ -1242,7 +1247,11 @@ def run_network_experiment(
 
                     cvo_values[
                         intersection_id
-                    ] = cvo
+                    ] = planner_score
+
+                    binary_cvo_values[
+                        intersection_id
+                    ] = binary_cvo
 
                     decision_margins[
                         intersection_id
@@ -1266,7 +1275,7 @@ def run_network_experiment(
                         current_action=current_action,
                         hypothetical_action=hypothetical_action,
                         decision_margin=decision_margin,
-                        cvo=cvo
+                        cvo=binary_cvo
                     )
 
                     cost_result = (
@@ -1319,6 +1328,17 @@ def run_network_experiment(
                         for i in INTERSECTIONS
                     }
 
+                # Capture ages before acquisitions update the beliefs. These
+                # values are identical to the ages previously passed inline.
+                belief_ages = {
+                    i: run_state["beliefs"][i].get_age(current_time)
+                    for i in INTERSECTIONS
+                }
+                forced_refresh_flags = {
+                    i: belief_ages[i] >= config["network"]["max_belief_age"]
+                    for i in INTERSECTIONS
+                }
+
                 selected = (
                     run_state[
                         "planner"
@@ -1326,14 +1346,7 @@ def run_network_experiment(
                         cvo_values=cvo_values,
                         cost_values=cost_values,
                         decision_margins=decision_margins,
-                        belief_ages={
-                            i: run_state[
-                                "beliefs"
-                            ][i].get_age(
-                                current_time
-                            )
-                            for i in INTERSECTIONS
-                        }
+                        belief_ages=belief_ages
                     )
                 )
 
@@ -1530,12 +1543,21 @@ def run_network_experiment(
                         hypothetical_action=hypothetical_actions[
                             intersection_id
                         ],
-                        cvo=cvo_values[
+                        cvo=binary_cvo_values[
                             intersection_id
                         ],
                         cost_result=cost_results[
                             intersection_id
                         ],
+                        planner_strategy=strategy,
+                        planner_score=cvo_values[intersection_id],
+                        planner_threshold=cost_values[intersection_id],
+                        belief_age=belief_ages[intersection_id],
+                        forced_refresh=forced_refresh_flags[intersection_id],
+                        eligible_before_budget=(
+                            forced_refresh_flags[intersection_id]
+                            or cvo_values[intersection_id] > cost_values[intersection_id]
+                        ),
                         decision=(
                             intersection_id in selected
                         )

@@ -3,21 +3,19 @@ import os
 
 
 class NetworkDecisionLogger:
-    """
-    Save complete CVO acquisition decisions for
-    each intersection in the network.
+    """Write the actual planner inputs and final decision for each intersection.
+
+    ``total_cost`` remains the measured observation-cost diagnostic. The
+    ``planner_threshold`` column records the threshold actually used by the
+    active strategy: observation cost for CVO, regret threshold for regret.
     """
 
     def __init__(self, output_file):
         self.output_file = output_file
 
         parent_dir = os.path.dirname(output_file)
-
         if parent_dir:
-            os.makedirs(
-                parent_dir,
-                exist_ok=True
-            )
+            os.makedirs(parent_dir, exist_ok=True)
 
         self.fieldnames = [
             "time",
@@ -25,35 +23,32 @@ class NetworkDecisionLogger:
             "current_action",
             "hypothetical_action",
             "cvo",
-
             "raw_compute",
             "raw_communication",
             "raw_latency",
-
             "normalized_compute",
             "normalized_communication",
             "normalized_latency",
-
             "compute_weight",
             "communication_weight",
             "latency_weight",
-
             "total_cost",
-            "decision"
+            "planner_strategy",
+            "planner_score",
+            "planner_threshold",
+            "belief_age",
+            "forced_refresh",
+            "eligible_before_budget",
+            "decision",
         ]
 
         with open(
             self.output_file,
             "w",
             newline="",
-            encoding="utf-8"
+            encoding="utf-8",
         ) as csv_file:
-
-            writer = csv.DictWriter(
-                csv_file,
-                fieldnames=self.fieldnames
-            )
-
+            writer = csv.DictWriter(csv_file, fieldnames=self.fieldnames)
             writer.writeheader()
 
     def log(
@@ -64,74 +59,58 @@ class NetworkDecisionLogger:
         hypothetical_action,
         cvo,
         cost_result,
-        decision
+        decision,
+        planner_strategy="cvo",
+        planner_score=None,
+        planner_threshold=None,
+        belief_age=None,
+        forced_refresh=None,
+        eligible_before_budget=None,
     ):
-        """
-        Save one complete CVO decision for one
-        intersection at one simulation timestep.
-        """
+        """Save one decision plus the exact score/threshold used by the planner.
 
-        decision_text = (
-            "ACQUIRE"
-            if decision
-            else "SKIP"
-        )
+        The optional metadata preserves compatibility with the short CVO pilot
+        call. Full network experiments pass all metadata explicitly.
+        """
+        if planner_score is None:
+            planner_score = cvo
+        if planner_threshold is None:
+            planner_threshold = cost_result.get("total_cost")
+
+        decision_text = "ACQUIRE" if decision else "SKIP"
+
+        row = {
+            "time": time,
+            "intersection_id": intersection_id,
+            "current_action": current_action,
+            "hypothetical_action": hypothetical_action,
+            "cvo": cvo,
+            "raw_compute": cost_result["raw_compute"],
+            "raw_communication": cost_result["raw_communication"],
+            "raw_latency": cost_result["raw_latency"],
+            "normalized_compute": cost_result["normalized_compute"],
+            "normalized_communication": cost_result["normalized_communication"],
+            "normalized_latency": cost_result["normalized_latency"],
+            "compute_weight": cost_result["compute_weight"],
+            "communication_weight": cost_result["communication_weight"],
+            "latency_weight": cost_result["latency_weight"],
+            "total_cost": cost_result["total_cost"],
+            "planner_strategy": planner_strategy,
+            "planner_score": planner_score,
+            "planner_threshold": planner_threshold,
+            "belief_age": "" if belief_age is None else belief_age,
+            "forced_refresh": "" if forced_refresh is None else forced_refresh,
+            "eligible_before_budget": (
+                "" if eligible_before_budget is None else eligible_before_budget
+            ),
+            "decision": decision_text,
+        }
 
         with open(
             self.output_file,
             "a",
             newline="",
-            encoding="utf-8"
+            encoding="utf-8",
         ) as csv_file:
-
-            writer = csv.DictWriter(
-                csv_file,
-                fieldnames=self.fieldnames
-            )
-
-            writer.writerow({
-                "time": time,
-                "intersection_id": intersection_id,
-
-                "current_action":
-                    current_action,
-
-                "hypothetical_action":
-                    hypothetical_action,
-
-                "cvo":
-                    cvo,
-
-                "raw_compute":
-                    cost_result["raw_compute"],
-
-                "raw_communication":
-                    cost_result["raw_communication"],
-
-                "raw_latency":
-                    cost_result["raw_latency"],
-
-                "normalized_compute":
-                    cost_result["normalized_compute"],
-
-                "normalized_communication":
-                    cost_result["normalized_communication"],
-
-                "normalized_latency":
-                    cost_result["normalized_latency"],
-
-                "compute_weight":
-                    cost_result["compute_weight"],
-
-                "communication_weight":
-                    cost_result["communication_weight"],
-
-                "latency_weight":
-                    cost_result["latency_weight"],
-
-                "total_cost":
-                    cost_result["total_cost"],
-
-                "decision":
-                    decision_text
-            })
+            writer = csv.DictWriter(csv_file, fieldnames=self.fieldnames)
+            writer.writerow(row)
