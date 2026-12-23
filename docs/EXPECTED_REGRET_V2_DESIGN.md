@@ -99,10 +99,17 @@ Build residuals using the existing temporal model:
 The temporal model was trained on seeds 1 and 2. Seed 3 is held out for
 residual calibration. The builder writes:
 
-    results/processed/ml/traffic_prediction_residuals_seed3.csv
+    results/processed/ml/traffic_prediction_residuals_seed3_by_strategy.csv
 
-It refuses to overwrite an existing file. Final evaluation seeds must not
-overlap model-training or residual-calibration seeds.
+The residual file retains the source observation strategy. At runtime,
+Expected-Regret filters calibration vectors to the configured
+`reference_strategy` (default `cvo`) instead of mixing residuals from
+always, periodic, state-change, AoI, and CVO observation schedules. This
+aligns the residual distribution with the strategy category used to build
+the temporal model's live feature row. Existing unfiltered residual files
+are preserved; the builder writes a separate strategy-aware file. Final
+evaluation seeds must not overlap model-training or residual-calibration
+seeds.
 
 The live network runner supports strategy=expected_regret. For each
 intersection it:
