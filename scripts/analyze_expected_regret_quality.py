@@ -1,0 +1,572 @@
+"""Diagnose Expected-Regret forecast calibration and decision usefulness.
+
+Run after the V2 high-demand age-cap experiments have completed:
+
+    python scripts/analyze_expected_regret_quality.py \
+        --scenario high --seeds 7 8 9 10 11 12 13 14 15 16 \
+        --run-tag v2 --topk-max-belief-age 10
+
+The script reads existing results only; it does not run or modify SUMO.
+It evaluates:
+1. 10-second forecast calibration: predicted flip probability vs the
+   controller action implied by the actual traffic queues at t + 10.
+2. Expected-regret accuracy: predicted pressure-gap loss vs realized
+   pressure-gap loss at t + 10.
+3. Selection quality: whether selected intersections subsequently show
+   greater realized 10-second action-loss opportunities than skipped ones.
+4. Immediate action mismatch: whether the pre-acquisition belief action
+   disagreed with the current ground-truth queue-pressure action, and whether
+   an immediate zero-delay acquisition could correct it.
+
+Selection comparisons are descriptive associations, not causal estimates:
+the future traffic trajectory is generated under the policy being evaluated.
+"""
+
+from __future__ import annotations
+
+import argparse
+import csv
+import math
+import statistics
+from collections import defaultdict
+from pathlib import Path
+from typing import Any
+
+PROJECT_ROOT = Path(__file__).resolve().parents[1]
+RAW_DIR = PROJECT_ROOT / "results" / "raw"
+OUTPUT_DIR = PROJECT_ROOT / "results" / "processed"
+DIRECTIONS = ("north", "south", "east", "west")
+MEASUREMENT_START = 60.0
+MEASUREMENT_END = 600.0
+FORECAST_HORIZON_SECONDS = 10.0
+INTERSECTIONS = ("J1", "J2", "J3", "J4", "J5")
+
+
+def build_run_suffix(
+    run_tag: str | None = "v2",
+    budget: int = 2,
+    queue_noise_std: float = 0.0,
+    waiting_noise_std: float = 0.0,
+    observation_delay_seconds: float = 0.0,
+    topk_max_belief_age: float | None = 10.0,
+) -> str:
+    """Mirror the result-folder suffix logic in run_regret_experiment.py."""
+    suffix = f"__{run_tag}" if run_tag else ""
+    if budget != 2:
+        suffix += f"__k{budget}"
+    if queue_noise_std > 0:
+        suffix += f"__qn{queue_noise_std:g}".replace(".", "p")
+    if waiting_noise_std > 0:
+        suffix += f"__wn{waiting_noise_std:g}".replace(".", "p")
+    if observation_delay_seconds > 0:
+        suffix += f"__d{observation_delay_seconds:g}".replace(".", "p")
+    if topk_max_belief_age is not None:
+        suffix += f"__agecap{topk_max_belief_age:g}".replace(".", "p")
+    return suffix
+
+
+def read_csv(path: Path) -> list[dict[str, str]]:
+    with path.open("r", newline="", encoding="utf-8-sig") as handle:
+        return list(csv.DictReader(handle))
+
+
+def time_key(value: str | float) -> float:
+    return round(float(value), 6)
+
+
+def queue_pressures(row: dict[str, str]) -> tuple[float, float]:
+    ns = float(row["north_queue"]) + float(row["south_queue"])
+    ew = float(row["east_queue"]) + float(row["west_queue"])
+    return ns, ew
+
+
+def action_from_traffic(row: dict[str, str]) -> tuple[str | None, float]:
+    """Return queue-pressure action and absolute pressure gap.
+
+    Exact ties are excluded because the controller resolves them using the
+    signal phase. traffic.csv is logged after action execution, so its phase
+    is not a safe proxy for the pre-action phase in a tie.
+    """
+    ns, ew = queue_pressures(row)
+    gap = abs(ns - ew)
+    if math.isclose(ns, ew, abs_tol=1e-9):
+        return None, 0.0
+    return ("NS_GREEN" if ns > ew else "EW_GREEN"), gap
+
+
+def is_acquire(value: str | None) -> bool:
+    return str(value or "").strip().upper() in {"ACQUIRE", "TRUE", "1", "YES"}
+
+
+def mean_or_nan(values: list[float]) -> float:
+    return statistics.mean(values) if values else float("nan")
+
+
+def pearson_or_nan(xs: list[float], ys: list[float]) -> float:
+    if len(xs) < 2:
+        return float("nan")
+    if max(xs) == min(xs) or max(ys) == min(ys):
+        return float("nan")
+    return statistics.correlation(xs, ys)
+
+
+def binary_auc(labels: list[int], scores: list[float]) -> float:
+    """Mann-Whitney ROC-AUC with average ranks for tied scores."""
+    positives = sum(labels)
+    negatives = len(labels) - positives
+    if positives == 0 or negatives == 0:
+        return float("nan")
+    ordered = sorted(zip(scores, labels), key=lambda pair: pair[0])
+    rank_sum_positive = 0.0
+    i = 0
+    while i < len(ordered):
+        j = i + 1
+        while j < len(ordered) and ordered[j][0] == ordered[i][0]:
+            j += 1
+        average_rank = ((i + 1) + j) / 2.0
+        rank_sum_positive += average_rank * sum(
+            label for _, label in ordered[i:j]
+        )
+        i = j
+    return (
+        rank_sum_positive - positives * (positives + 1) / 2.0
+    ) / (positives * negatives)
+
+
+def load_traffic_index(path: Path) -> dict[tuple[str, float], dict[str, str]]:
+    indexed: dict[tuple[str, float], dict[str, str]] = {}
+    for row in read_csv(path):
+        key = (row["intersection_id"], time_key(row["time"]))
+        if key in indexed:
+            raise ValueError(f"Duplicate traffic row in {path}: {key}")
+        indexed[key] = row
+    return indexed
+
+
+def summarize_records(records: list[dict[str, Any]]) -> dict[str, Any]:
+    probabilities = [float(r["predicted_flip_probability"]) for r in records]
+    labels = [int(r["actual_future_flip"]) for r in records]
+    predicted_losses = [float(r["predicted_expected_regret"]) for r in records]
+    actual_losses = [float(r["actual_future_regret"]) for r in records]
+
+    flip_rate = mean_or_nan([float(x) for x in labels])
+    predicted_flip_rate = mean_or_nan(probabilities)
+    brier = mean_or_nan([
+        (probability - label) ** 2
+        for probability, label in zip(probabilities, labels)
+    ])
+    climatology_brier = (
+        flip_rate * (1.0 - flip_rate) if records else float("nan")
+    )
+
+    acquired = [r for r in records if r["acquired"]]
+    skipped = [r for r in records if not r["acquired"]]
+    selected_loss = [float(r["actual_future_regret"]) for r in acquired]
+    skipped_loss = [float(r["actual_future_regret"]) for r in skipped]
+
+    # Per-timestep capture of the two largest realized 10-second losses.
+    by_time: dict[float, list[dict[str, Any]]] = defaultdict(list)
+    for record in records:
+        by_time[float(record["time"])].append(record)
+    capture_values = []
+    for timestep_rows in by_time.values():
+        ordered = sorted(
+            timestep_rows,
+            key=lambda row: float(row["actual_future_regret"]),
+            reverse=True,
+        )
+        actual_top2 = sum(
+            float(row["actual_future_regret"]) for row in ordered[:2]
+        )
+        if actual_top2 <= 0:
+            continue
+        selected_loss_this_step = sum(
+            float(row["actual_future_regret"])
+            for row in timestep_rows if row["acquired"]
+        )
+        capture_values.append(
+            min(1.0, selected_loss_this_step / actual_top2)
+        )
+
+    current_evaluable = [
+        r for r in records if r["current_action_mismatch"] is not None
+    ]
+    acquired_current = [r for r in current_evaluable if r["acquired"]]
+    skipped_current = [r for r in current_evaluable if not r["acquired"]]
+    corrections = [
+        r for r in acquired_current if r["current_action_mismatch"]
+    ]
+    skipped_mismatches = [
+        r for r in skipped_current if r["current_action_mismatch"]
+    ]
+
+    return {
+        "rows": len(records),
+        "predicted_flip_probability_mean": predicted_flip_rate,
+        "actual_future_flip_rate": flip_rate,
+        "brier_score": brier,
+        "brier_climatology": climatology_brier,
+        "brier_skill_vs_climatology": (
+            1.0 - brier / climatology_brier
+            if climatology_brier > 0 else float("nan")
+        ),
+        "roc_auc": binary_auc(labels, probabilities),
+        "expected_regret_mae": mean_or_nan([
+            abs(pred - actual)
+            for pred, actual in zip(predicted_losses, actual_losses)
+        ]),
+        "expected_regret_pearson_r": pearson_or_nan(
+            predicted_losses, actual_losses
+        ),
+        "selected_actual_future_regret_mean": mean_or_nan(selected_loss),
+        "skipped_actual_future_regret_mean": mean_or_nan(skipped_loss),
+        "selected_to_skipped_future_loss_lift": (
+            mean_or_nan(selected_loss) / mean_or_nan(skipped_loss)
+            if skipped_loss and mean_or_nan(skipped_loss) > 0
+            else float("nan")
+        ),
+        "mean_top2_realized_loss_capture": mean_or_nan(capture_values),
+        "current_action_mismatch_rate_pre_acquisition": mean_or_nan([
+            float(r["current_action_mismatch"])
+            for r in current_evaluable
+        ]),
+        "selected_current_action_correction_rate": (
+            len(corrections) / len(acquired_current)
+            if acquired_current else float("nan")
+        ),
+        "skipped_current_action_mismatch_rate": mean_or_nan([
+            float(r["current_action_mismatch"])
+            for r in skipped_current
+        ]),
+        "selected_current_mismatches_correctable": len(corrections),
+        "skipped_current_mismatches_not_corrected": len(skipped_mismatches),
+        "immediate_queue_pressure_gap_avoided_sum": sum(
+            float(r["current_pressure_gap"])
+            for r in corrections
+        ),
+    }
+
+
+def calibration_bins(records: list[dict[str, Any]], seed_label: str) -> list[dict[str, Any]]:
+    output = []
+    for lower in (0.0, 0.2, 0.4, 0.6, 0.8):
+        upper = lower + 0.2
+        bucket = [
+            r for r in records
+            if lower <= float(r["predicted_flip_probability"])
+            and (
+                float(r["predicted_flip_probability"]) < upper
+                or (upper >= 1.0 and float(r["predicted_flip_probability"]) <= 1.0)
+            )
+        ]
+        if not bucket:
+            continue
+        output.append({
+            "seed": seed_label,
+            "probability_bin": f"[{lower:.1f}, {upper:.1f}{']' if upper >= 1.0 else ')'}",
+            "count": len(bucket),
+            "mean_predicted_probability": mean_or_nan([
+                float(r["predicted_flip_probability"]) for r in bucket
+            ]),
+            "observed_flip_rate": mean_or_nan([
+                float(r["actual_future_flip"]) for r in bucket
+            ]),
+        })
+    return output
+
+
+def analyze_run(
+    scenario: str,
+    strategy: str,
+    seed: int,
+    suffix: str,
+) -> tuple[list[dict[str, Any]], dict[str, Any]]:
+    run_id = f"network__{scenario}__{strategy}__seed{seed:02d}{suffix}"
+    run_dir = RAW_DIR / run_id
+    decision_path = run_dir / "decision.csv"
+    acquisition_path = run_dir / "acquisition.csv"
+    traffic_path = run_dir / "traffic.csv"
+
+    for path in (decision_path, acquisition_path, traffic_path):
+        if not path.is_file():
+            raise FileNotFoundError(
+                f"Missing {path}. This analysis requires decision.csv, "
+                "acquisition.csv, and traffic.csv for every seed."
+            )
+
+    decision_rows = read_csv(decision_path)
+    acquisition_rows = read_csv(acquisition_path)
+    traffic = load_traffic_index(traffic_path)
+
+    decision_index = {
+        (row["intersection_id"], time_key(row["time"])): row
+        for row in acquisition_rows
+    }
+    if len(decision_index) != len(acquisition_rows):
+        raise ValueError(f"Duplicate acquisition keys in {acquisition_path}")
+
+    # Verify acquisition decisions match the decision log.
+    for row in decision_rows:
+        key = (row["intersection_id"], time_key(row["time"]))
+        logged_acquisition = decision_index.get(key)
+        if logged_acquisition is None:
+            raise ValueError(f"Missing matching acquisition row in {run_id}: {key}")
+        if is_acquire(row.get("decision")) != is_acquire(logged_acquisition.get("decision")):
+            raise ValueError(f"Decision/acquisition mismatch in {run_id}: {key}")
+
+    delay_values = {
+        float(row.get("observation_delay_seconds") or 0.0)
+        for row in acquisition_rows
+    }
+    immediate_mode = delay_values == {0.0}
+
+    records: list[dict[str, Any]] = []
+    missing_horizon = 0
+    current_ties = 0
+    future_ties = 0
+
+    for row in decision_rows:
+        t = time_key(row["time"])
+        if not (MEASUREMENT_START <= t < MEASUREMENT_END - FORECAST_HORIZON_SECONDS):
+            continue
+
+        intersection_id = row["intersection_id"]
+        current_truth = traffic.get((intersection_id, t))
+        future_truth = traffic.get((
+            intersection_id,
+            time_key(t + FORECAST_HORIZON_SECONDS),
+        ))
+        if current_truth is None or future_truth is None:
+            missing_horizon += 1
+            continue
+
+        predicted_probability = row.get("flip_probability", "")
+        predicted_regret = row.get("expected_regret", "")
+        if predicted_probability == "" or predicted_regret == "":
+            continue
+
+        predicted_probability = float(predicted_probability)
+        predicted_regret = float(predicted_regret)
+        if not 0.0 <= predicted_probability <= 1.0:
+            raise ValueError(
+                f"flip_probability outside [0,1] in {run_id}: {predicted_probability}"
+            )
+
+        # The 10-second forecast target is the action from actual queues at t+10
+        # compared with the belief-based action that was available at time t.
+        future_action, future_gap = action_from_traffic(future_truth)
+        if future_action is None:
+            future_ties += 1
+            continue
+        belief_action = row["current_action"]
+        actual_future_flip = int(future_action != belief_action)
+        actual_future_regret = (
+            future_gap if actual_future_flip else 0.0
+        )
+
+        # Current-time oracle comparison diagnoses immediate observation value.
+        current_action, current_gap = action_from_traffic(current_truth)
+        if current_action is None:
+            current_ties += 1
+            current_mismatch = None
+            current_gap_value = 0.0
+        else:
+            current_mismatch = belief_action != current_action
+            current_gap_value = current_gap
+
+        acquired = is_acquire(row.get("decision"))
+        records.append({
+            "scenario": scenario,
+            "strategy": strategy,
+            "seed": seed,
+            "time": t,
+            "intersection_id": intersection_id,
+            "acquired": acquired,
+            "forced_refresh": str(row.get("forced_refresh", "")).lower() == "true",
+            "belief_age": float(row.get("belief_age") or 0.0),
+            "current_action": belief_action,
+            "current_ground_truth_action": current_action or "",
+            "current_action_mismatch": (
+                int(current_mismatch) if current_mismatch is not None else None
+            ),
+            "current_pressure_gap": current_gap_value,
+            "predicted_flip_probability": predicted_probability,
+            "actual_future_flip": actual_future_flip,
+            "predicted_expected_regret": predicted_regret,
+            "actual_future_regret": actual_future_regret,
+            "scenario_count": int(float(row.get("scenario_count") or 0)),
+        })
+
+    if not records:
+        raise ValueError(
+            f"No evaluable records in {run_id}; missing future traffic rows={missing_horizon}."
+        )
+
+    summary = summarize_records(records)
+    summary.update({
+        "scenario": scenario,
+        "strategy": strategy,
+        "seed": seed,
+        "run_id": run_id,
+        "zero_delay_assumption_for_current_correction": immediate_mode,
+        "missing_horizon_pairs": missing_horizon,
+        "current_pressure_ties_excluded": current_ties,
+        "future_pressure_ties_excluded": future_ties,
+        "acquisition_rows": len(acquisition_rows),
+        "decision_rows": len(decision_rows),
+        "traffic_rows": len(traffic),
+    })
+    return records, summary
+
+
+def write_csv(path: Path, rows: list[dict[str, Any]]) -> None:
+    if not rows:
+        raise ValueError(f"Refusing to write empty CSV: {path}")
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with path.open("w", newline="", encoding="utf-8") as handle:
+        writer = csv.DictWriter(handle, fieldnames=list(rows[0].keys()))
+        writer.writeheader()
+        writer.writerows(rows)
+
+
+def fmt(value: Any, digits: int = 4) -> str:
+    try:
+        numeric = float(value)
+    except (TypeError, ValueError):
+        return "n/a"
+    return f"{numeric:.{digits}f}" if math.isfinite(numeric) else "n/a"
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--scenario", default="high")
+    parser.add_argument("--strategy", default="expected_regret")
+    parser.add_argument("--seeds", nargs="+", type=int,
+                        default=list(range(7, 17)))
+    parser.add_argument("--run-tag", default="v2")
+    parser.add_argument("--budget", type=int, default=2)
+    parser.add_argument("--queue-noise-std", type=float, default=0.0)
+    parser.add_argument("--waiting-noise-std", type=float, default=0.0)
+    parser.add_argument("--observation-delay-seconds", type=float, default=0.0)
+    parser.add_argument("--topk-max-belief-age", type=float, default=10.0)
+    parser.add_argument("--out-dir", default="results/processed")
+    args = parser.parse_args()
+
+    suffix = build_run_suffix(
+        run_tag=args.run_tag,
+        budget=args.budget,
+        queue_noise_std=args.queue_noise_std,
+        waiting_noise_std=args.waiting_noise_std,
+        observation_delay_seconds=args.observation_delay_seconds,
+        topk_max_belief_age=args.topk_max_belief_age,
+    )
+
+    all_records: list[dict[str, Any]] = []
+    seed_summaries: list[dict[str, Any]] = []
+    for seed in args.seeds:
+        records, summary = analyze_run(
+            args.scenario, args.strategy, seed, suffix
+        )
+        all_records.extend(records)
+        seed_summaries.append(summary)
+
+    overall = summarize_records(all_records)
+    overall.update({
+        "scenario": args.scenario,
+        "strategy": args.strategy,
+        "seed": "ALL",
+        "run_id": f"{args.scenario}:{args.strategy}:{suffix}",
+        "zero_delay_assumption_for_current_correction": all(
+            row["zero_delay_assumption_for_current_correction"]
+            for row in seed_summaries
+        ),
+        "missing_horizon_pairs": sum(
+            int(row["missing_horizon_pairs"]) for row in seed_summaries
+        ),
+        "current_pressure_ties_excluded": sum(
+            int(row["current_pressure_ties_excluded"]) for row in seed_summaries
+        ),
+        "future_pressure_ties_excluded": sum(
+            int(row["future_pressure_ties_excluded"]) for row in seed_summaries
+        ),
+        "acquisition_rows": sum(int(row["acquisition_rows"]) for row in seed_summaries),
+        "decision_rows": sum(int(row["decision_rows"]) for row in seed_summaries),
+        "traffic_rows": sum(int(row["traffic_rows"]) for row in seed_summaries),
+    })
+
+    out_dir = Path(args.out_dir)
+    if not out_dir.is_absolute():
+        out_dir = PROJECT_ROOT / out_dir
+    stem = f"{args.scenario}_{args.strategy}_{args.run_tag}_agecap{args.topk_max_belief_age:g}"
+    summary_path = out_dir / f"{stem}_quality_summary.csv"
+    records_path = out_dir / f"{stem}_quality_records.csv"
+    calibration_path = out_dir / f"{stem}_calibration_bins.csv"
+
+    write_csv(summary_path, seed_summaries + [overall])
+    write_csv(records_path, all_records)
+
+    calibration_rows = calibration_bins(all_records, "ALL")
+    for seed in args.seeds:
+        calibration_rows.extend(
+            calibration_bins(
+                [row for row in all_records if int(row["seed"]) == seed],
+                str(seed),
+            )
+        )
+    if calibration_rows:
+        write_csv(calibration_path, calibration_rows)
+
+    print("=" * 92)
+    print("EXPECTED-REGRET FORECAST & DECISION-QUALITY DIAGNOSTICS")
+    print("=" * 92)
+    print(f"Scenario={args.scenario} | Seeds={args.seeds} | Folder suffix={suffix}")
+    print(f"Forecast horizon={FORECAST_HORIZON_SECONDS:g}s")
+    print(f"Evaluable records={len(all_records)}")
+    print()
+    print(
+        f"{'seed':<7}{'n':>7}{'flip Brier':>13}{'Brier skill':>13}"
+        f"{'AUC':>9}{'ER MAE':>11}{'ER corr':>10}"
+        f"{'selected L':>13}{'skipped L':>12}{'lift':>9}"
+    )
+    for row in seed_summaries:
+        print(
+            f"{row['seed']:<7}{row['rows']:>7}"
+            f"{fmt(row['brier_score']):>13}"
+            f"{fmt(row['brier_skill_vs_climatology'):>13}"
+            f"{fmt(row['roc_auc'):>9}"
+            f"{fmt(row['expected_regret_mae'):>11}"
+            f"{fmt(row['expected_regret_pearson_r'):>10}"
+            f"{fmt(row['selected_actual_future_regret_mean'):>13}"
+            f"{fmt(row['skipped_actual_future_regret_mean'):>12}"
+            f"{fmt(row['selected_to_skipped_future_loss_lift'):>9}"
+        )
+
+    print("-" * 92)
+    print("POOLED (descriptive; timestep observations are not independent)")
+    print(f"Predicted flip probability mean : {fmt(overall['predicted_flip_probability_mean'])}")
+    print(f"Observed 10s action-flip rate   : {fmt(overall['actual_future_flip_rate'])}")
+    print(f"Brier score / climatology      : {fmt(overall['brier_score'])} / {fmt(overall['brier_climatology'])}")
+    print(f"Brier skill vs climatology     : {fmt(overall['brier_skill_vs_climatology'])}")
+    print(f"ROC-AUC                        : {fmt(overall['roc_auc'])}")
+    print(f"Expected-regret MAE             : {fmt(overall['expected_regret_mae'])}")
+    print(f"Expected-regret Pearson r       : {fmt(overall['expected_regret_pearson_r'])}")
+    print(f"Selected vs skipped future loss: {fmt(overall['selected_actual_future_regret_mean'])} / {fmt(overall['skipped_actual_future_regret_mean'])}")
+    print(f"Selection future-loss lift      : {fmt(overall['selected_to_skipped_future_loss_lift'])}")
+    print(f"Mean top-2 realized-loss capture: {fmt(overall['mean_top2_realized_loss_capture'])}")
+    print()
+    print("IMMEDIATE ACTION-MISMATCH DIAGNOSTIC")
+    print(f"Pre-acquisition mismatch rate   : {fmt(overall['current_action_mismatch_rate_pre_acquisition'])}")
+    print(f"Correction rate among acquisitions: {fmt(overall['selected_current_action_correction_rate'])}")
+    print(f"Mismatch rate among skipped     : {fmt(overall['skipped_current_action_mismatch_rate'])}")
+    print(f"Acquired mismatches correctable : {overall['selected_current_mismatches_correctable']}")
+    print(f"Skipped mismatches uncorrected  : {overall['skipped_current_mismatches_not_corrected']}")
+    if not overall["zero_delay_assumption_for_current_correction"]:
+        print("WARNING: some runs used nonzero observation delay; immediate correction metric is not directly comparable.")
+    print()
+    print(f"Saved summary : {summary_path}")
+    print(f"Saved records : {records_path}")
+    print(f"Saved bins    : {calibration_path}")
+
+
+if __name__ == "__main__":
+    main()
