@@ -78,7 +78,8 @@ class NetworkObservationPlanner:
 
         # Sorting gives deterministic tie-breaking when several policies
         # produce identical scores and margins.
-        intersection_ids = sorted(cvo_values.keys())
+        intersection_id_set = set(cvo_values.keys())
+        intersection_ids = sorted(intersection_id_set)
 
         # Older callers may not provide belief ages.
         # Without age information, assume no forced refresh.
@@ -88,23 +89,23 @@ class NetworkObservationPlanner:
                 for intersection_id in intersection_ids
             }
 
-        if intersection_ids != set(cost_values.keys()):
+        if intersection_id_set != set(cost_values.keys()):
             raise ValueError(
                 "cvo_values and cost_values must contain the same intersections."
             )
 
-        if intersection_ids != set(decision_margins.keys()):
+        if intersection_id_set != set(decision_margins.keys()):
             raise ValueError(
                 "cvo_values and decision_margins must contain the same intersections."
             )
 
-        if intersection_ids != set(belief_ages.keys()):
+        if intersection_id_set != set(belief_ages.keys()):
             raise ValueError(
                 "cvo_values and belief_ages must contain the same intersections."
             )
 
         pending = set(pending_intersections or ())
-        unknown_pending = pending - intersection_ids
+        unknown_pending = pending - intersection_id_set
         if unknown_pending:
             raise ValueError(
                 f"pending_intersections contains unknown IDs: {sorted(unknown_pending)}"
