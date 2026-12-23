@@ -8,6 +8,7 @@ This is a read-only diagnostic. It does not modify SUMO files or simulations.
 from __future__ import annotations
 
 import argparse
+import sys
 import xml.etree.ElementTree as ET
 from collections import Counter
 from pathlib import Path
@@ -15,6 +16,8 @@ from typing import Mapping
 
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
+if str(PROJECT_ROOT) not in sys.path:
+    sys.path.insert(0, str(PROJECT_ROOT))
 NETWORK_EDGE_FILE = PROJECT_ROOT / "sumo" / "network" / "edges.edg.xml"
 NETWORK_NODE_FILE = PROJECT_ROOT / "sumo" / "network" / "nodes.nod.xml"
 ROUTE_DIR = PROJECT_ROOT / "sumo" / "routes"
