@@ -699,6 +699,13 @@ def start_network_sumo(
             )
         )
 
+        # The State-Change policy's reference must be initialized from the
+        # same lightweight edge-count probe used during subsequent decisions.
+        if run_state.get("strategy") == "state_change":
+            run_state["baseline_policies"][intersection_id].record_acquisition(
+                get_intersection_vehicle_counts(intersection_id)
+            )
+
         belief_corrector = run_state.get("belief_corrector")
         if belief_corrector is not None:
             belief_corrector.record_observation(
