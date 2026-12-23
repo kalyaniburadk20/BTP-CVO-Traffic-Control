@@ -80,8 +80,8 @@ expected_regret:
   random_seed: 71
   # Stress scenarios currently reuse high-demand held-out residuals.
   stress_residual_reference: high
-  # The temporal model was trained with original strategy categories.
-  # "cvo" is the closest existing adaptive-policy category.
+  # Match both temporal-model feature category and residual calibration.
+  # The residual builder preserves source strategy; runtime filters to cvo.
   reference_strategy: cvo
 
 
