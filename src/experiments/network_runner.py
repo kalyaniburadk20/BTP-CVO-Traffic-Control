@@ -56,11 +56,12 @@ STRATEGIES = [
     "state_change",
     "aoi",
     "cvo",
-    "regret"
+    "regret",
+    "expected_regret"
 ]
 
 # Strategies that use the CVO-style planner / logging pipeline.
-CVO_FAMILY = ("cvo", "regret")
+CVO_FAMILY = ("cvo", "regret", "expected_regret")
 
 PREDICTIVE_BELIEF_MODES = (
     "predictive_control",
@@ -584,6 +585,58 @@ def initialize_network_run(
         regret_scorer = RegretScorer()
 
     # --------------------------------------------------
+    # EXPECTED-REGRET V2 COMPONENTS
+    # --------------------------------------------------
+
+    expected_regret_state = None
+
+    if strategy == "expected_regret":
+        from pathlib import Path
+
+        from src.cvo.traffic_scenario_sampler import (
+            ResidualBootstrapScenarioSampler,
+        )
+        from src.ml.inference import load_traffic_model
+        from src.ml.temporal_feature_history import TemporalObservationHistory
+
+        expected_config = config.get("expected_regret", {})
+        residual_path = Path(PROJECT_ROOT) / "results" / "processed" / "ml" / (
+            "traffic_prediction_residuals_seed3.csv"
+        )
+        if not residual_path.is_file():
+            raise FileNotFoundError(
+                "Expected-Regret v2 calibration residuals are missing. "
+                "Run scripts/build_traffic_prediction_residuals.py first."
+            )
+
+        scenario_samples = int(expected_config.get("scenario_samples", 32))
+        random_seed = int(expected_config.get("random_seed", 71))
+        score_scale = float(expected_config.get("score_scale", 10.0))
+        reference_strategy = str(expected_config.get("reference_strategy", "cvo"))
+        if scenario_samples <= 0 or score_scale <= 0:
+            raise ValueError(
+                "expected_regret scenario_samples and score_scale must be positive."
+            )
+
+        residual_samplers = {
+            intersection_id: ResidualBootstrapScenarioSampler.from_csv(
+                csv_path=str(residual_path),
+                scenario=scenario,
+                intersection_id=intersection_id,
+                random_seed=random_seed + int(intersection_id[1:]),
+            )
+            for intersection_id in INTERSECTIONS
+        }
+        expected_regret_state = {
+            "model_artifact": load_traffic_model(),
+            "history": TemporalObservationHistory(),
+            "samplers": residual_samplers,
+            "scenario_samples": scenario_samples,
+            "score_scale": score_scale,
+            "reference_strategy": reference_strategy,
+        }
+
+    # --------------------------------------------------
     # BASELINE POLICIES
     # --------------------------------------------------
 
@@ -646,6 +699,9 @@ def initialize_network_run(
         "regret_scorer":
             regret_scorer,
 
+        "expected_regret_state":
+            expected_regret_state,
+
         "loggers":
             loggers
     }
@@ -699,6 +755,12 @@ def start_network_sumo(
             )
         )
 
+        expected_state = run_state.get("expected_regret_state")
+        if expected_state is not None:
+            expected_state["history"].record_observation(
+                intersection_id, state, current_time
+            )
+
         # The State-Change policy's reference must be initialized from the
         # same lightweight edge-count probe used during subsequent decisions.
         if run_state.get("strategy") == "state_change":
@@ -747,6 +809,11 @@ def run_network_pilot(
         calculate_cvo,
         calculate_decision_margin
     )
+
+    if strategy == "expected_regret":
+        raise ValueError(
+            "Expected-Regret v2 is supported by run_network_experiment, not the short pilot."
+        )
 
     run_state = initialize_network_run(
         scenario=scenario,
@@ -1210,6 +1277,8 @@ def run_network_experiment(
             hypothetical_actions = {}
             cost_results = {}
 
+            expected_regret_results = {}
+
             # --------------------------------------------------
             # CVO VALUES
             # --------------------------------------------------
@@ -1232,122 +1301,97 @@ def run_network_experiment(
                         "beliefs"
                     ][intersection_id]
 
-                    hypothetical_belief = (
-                        run_state[
-                            "hypothetical_generator"
-                        ].generate(
-                            belief
-                        )
-                    )
-
                     controller = run_state[
                         "controllers"
                     ][intersection_id]
 
-                    current_action = (
-                        controller.choose_action(
-                            belief
-                        )
-                    )
+                    current_action = controller.choose_action(belief)
 
-                    hypothetical_action = (
-                        controller.choose_action(
+                    if strategy == "expected_regret":
+                        from src.cvo.expected_regret import calculate_expected_regret
+                        from src.ml.inference import predict_traffic_queues
+
+                        expected_state = run_state["expected_regret_state"]
+                        feature_row = expected_state["history"].build_features(
+                            belief=belief,
+                            current_time=current_time,
+                            scenario=scenario,
+                            intersection_id=intersection_id,
+                            reference_strategy=expected_state["reference_strategy"],
+                        )
+                        forecast_frame = predict_traffic_queues(
+                            feature_row,
+                            expected_state["model_artifact"],
+                        )
+                        predicted_queues = forecast_frame.iloc[0].to_dict()
+                        future_scenarios = expected_state["samplers"][
+                            intersection_id
+                        ].sample(
+                            predicted_queues,
+                            n_samples=expected_state["scenario_samples"],
+                        )
+                        expected_result = calculate_expected_regret(
+                            current_belief=belief,
+                            future_queue_scenarios=future_scenarios,
+                            controller=controller,
+                        )
+                        expected_regret_results[intersection_id] = expected_result
+                        planner_score = min(
+                            max(
+                                expected_result["expected_regret"]
+                                / expected_state["score_scale"],
+                                0.0,
+                            ),
+                            1.0,
+                        )
+                        hypothetical_action = ""
+                        binary_cvo = None
+                    else:
+                        hypothetical_belief = (
+                            run_state["hypothetical_generator"].generate(belief)
+                        )
+                        hypothetical_action = controller.choose_action(
                             hypothetical_belief
                         )
-                    )
-
-                    binary_cvo = calculate_cvo(
-                        current_belief=belief,
-                        hypothetical_belief=hypothetical_belief,
-                        controller=controller
-                    )
-
-                    # Use learned regret only as the planner score for the
-                    # regret strategy. Preserve binary CVO separately.
-                    planner_score = binary_cvo
-
-                    if strategy == "regret":
-                        planner_score = regret_scores[intersection_id]
-
-                    decision_margin = (
-                        calculate_decision_margin(
-                            belief
+                        binary_cvo = calculate_cvo(
+                            current_belief=belief,
+                            hypothetical_belief=hypothetical_belief,
+                            controller=controller,
                         )
-                    )
+                        planner_score = binary_cvo
+                        if strategy == "regret":
+                            planner_score = regret_scores[intersection_id]
 
-                    cvo_values[
-                        intersection_id
-                    ] = planner_score
+                    decision_margin = calculate_decision_margin(belief)
 
-                    binary_cvo_values[
-                        intersection_id
-                    ] = binary_cvo
+                    cvo_values[intersection_id] = planner_score
+                    binary_cvo_values[intersection_id] = binary_cvo
+                    decision_margins[intersection_id] = decision_margin
+                    current_actions[intersection_id] = current_action
+                    hypothetical_actions[intersection_id] = hypothetical_action
 
-                    decision_margins[
-                        intersection_id
-                    ] = decision_margin
-
-                    current_actions[
-                        intersection_id
-                    ] = current_action
-
-                    hypothetical_actions[
-                        intersection_id
-                    ] = hypothetical_action
-
-                    run_state[
-                        "loggers"
-                    ]["cvo"].log(
-                        time=current_time,
-                        intersection_id=intersection_id,
-                        current_belief=belief,
-                        hypothetical_belief=hypothetical_belief,
-                        current_action=current_action,
-                        hypothetical_action=hypothetical_action,
-                        decision_margin=decision_margin,
-                        cvo=binary_cvo
-                    )
-
-                    cost_result = (
-                        run_state[
-                            "cost_model"
-                        ].calculate(
-                            compute_cost=40,
-                            communication_cost=2,
-                            latency_cost=80,
-                            compute_reference=config[
-                                "cvo"
-                            ][
-                                "reference_costs"
-                            ][
-                                "compute"
-                            ],
-                            communication_reference=config[
-                                "cvo"
-                            ][
-                                "reference_costs"
-                            ][
-                                "communication"
-                            ],
-                            latency_reference=config[
-                                "cvo"
-                            ][
-                                "reference_costs"
-                            ][
-                                "latency"
-                            ]
+                    if strategy != "expected_regret":
+                        run_state["loggers"]["cvo"].log(
+                            time=current_time,
+                            intersection_id=intersection_id,
+                            current_belief=belief,
+                            hypothetical_belief=hypothetical_belief,
+                            current_action=current_action,
+                            hypothetical_action=hypothetical_action,
+                            decision_margin=decision_margin,
+                            cvo=binary_cvo,
                         )
+
+                    cost_result = run_state["cost_model"].calculate(
+                        compute_cost=40,
+                        communication_cost=2,
+                        latency_cost=80,
+                        compute_reference=config["cvo"]["reference_costs"]["compute"],
+                        communication_reference=config["cvo"]["reference_costs"]["communication"],
+                        latency_reference=config["cvo"]["reference_costs"]["latency"],
                     )
-
-                    cost_values[
-                        intersection_id
-                    ] = cost_result[
-                        "total_cost"
-                    ]
-
-                    cost_results[
-                        intersection_id
-                    ] = cost_result
+                    cost_values[intersection_id] = cost_result["total_cost"]
+                    cost_results[intersection_id] = cost_result
 
                 if strategy == "regret":
                     regret_threshold = config.get(
@@ -1357,6 +1401,12 @@ def run_network_experiment(
                         i: regret_threshold
                         for i in INTERSECTIONS
                     }
+
+                elif strategy == "expected_regret":
+                    # Expected regret is ranked in queue-pressure units after
+                    # normalization; equal per-observation costs are enforced
+                    # by the shared network budget, not by the old 0.40 CVO gate.
+                    cost_values = {i: 0.0 for i in INTERSECTIONS}
 
                 # Capture ages before acquisitions update the beliefs. These
                 # values are identical to the ages previously passed inline.
@@ -1475,6 +1525,12 @@ def run_network_experiment(
                     )
                 )
 
+                expected_state = run_state.get("expected_regret_state")
+                if expected_state is not None:
+                    expected_state["history"].record_observation(
+                        intersection_id, state, current_time
+                    )
+
                 belief_corrector = run_state.get("belief_corrector")
                 if belief_corrector is not None:
                     belief_corrector.record_observation(
@@ -1591,6 +1647,18 @@ def run_network_experiment(
                         eligible_before_budget=(
                             forced_refresh_flags[intersection_id]
                             or cvo_values[intersection_id] > cost_values[intersection_id]
+                        ),
+                        expected_regret=(
+                            expected_regret_results.get(intersection_id, {}).get("expected_regret")
+                        ),
+                        flip_probability=(
+                            expected_regret_results.get(intersection_id, {}).get("flip_probability")
+                        ),
+                        mean_regret_if_flip=(
+                            expected_regret_results.get(intersection_id, {}).get("mean_regret_if_flip")
+                        ),
+                        scenario_count=(
+                            expected_regret_results.get(intersection_id, {}).get("scenario_count")
                         ),
                         decision=(
                             intersection_id in selected
