@@ -33,7 +33,7 @@ if str(PROJECT_ROOT) not in sys.path:
 from src.experiments import network_runner  # noqa: E402
 
 SCENARIOS = ("low", "medium", "high")
-ALL_STRATEGIES = ("always", "periodic", "state_change", "aoi", "cvo", "regret")
+ALL_STRATEGIES = ("always", "periodic", "state_change", "aoi", "cvo", "regret", "expected_regret")
 TRAIN_SEEDS = {1, 2, 3}
 MEASUREMENT_START, MEASUREMENT_END = 60, 600
 EXPECTED_ROWS = 5 * 599            # full log: 5 intersections x 599 steps
@@ -76,6 +76,8 @@ def is_complete(directory: Path, strategy=None, belief_correction_mode="none") -
             "predictive_control_rounded",
         ):
             required_files.append("belief_correction.csv")
+    elif strategy == "expected_regret":
+        required_files.append("decision.csv")
 
     for filename in required_files:
         path = directory / filename
@@ -156,6 +158,16 @@ def main():
 
     if "regret" in args.strategies and not MODEL_PATH.is_file():
         sys.exit(f"Missing {MODEL_PATH}. Run Step 1 first.")
+    if "expected_regret" in args.strategies:
+        temporal_model = PROJECT_ROOT / "results" / "processed" / "ml" / "traffic_prediction_temporal_rf.joblib"
+        residuals = PROJECT_ROOT / "results" / "processed" / "ml" / "traffic_prediction_residuals_seed3.csv"
+        if not temporal_model.is_file():
+            sys.exit(f"Missing {temporal_model}. Train the temporal traffic model first.")
+        if not residuals.is_file():
+            sys.exit(
+                f"Missing {residuals}. Run "
+                "python scripts/build_traffic_prediction_residuals.py first."
+            )
     if set(args.seeds) & TRAIN_SEEDS and not args.allow_train_seeds:
         sys.exit("Seeds 1-3 were used to train the scorer (in-sample). "
                  "Use seeds 4+, or pass --allow-train-seeds knowingly.")
