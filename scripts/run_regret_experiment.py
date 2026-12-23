@@ -32,7 +32,7 @@ if str(PROJECT_ROOT) not in sys.path:
 
 from src.experiments import network_runner  # noqa: E402
 
-SCENARIOS = ("low", "medium", "high")
+SCENARIOS = ("low", "medium", "high", "uneven", "bursty", "incident")
 ALL_STRATEGIES = ("always", "periodic", "state_change", "aoi", "age_only", "cvo", "regret", "expected_regret")
 TRAIN_SEEDS = {1, 2, 3}
 MEASUREMENT_START, MEASUREMENT_END = 60, 600
