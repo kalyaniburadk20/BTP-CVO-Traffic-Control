@@ -28,7 +28,7 @@ class NetworkObservationPlanner:
         if observation_budget <= 0:
             raise ValueError("observation_budget must be positive.")
 
-        if max_belief_age < 0:
+        if max_belief_age is not None and max_belief_age < 0:
             raise ValueError("max_belief_age cannot be negative.")
 
         if not isinstance(age_priority_on_ties, bool):
@@ -76,7 +76,9 @@ class NetworkObservationPlanner:
             Selected intersection IDs, up to observation_budget.
         """
 
-        intersection_ids = set(cvo_values.keys())
+        # Sorting gives deterministic tie-breaking when several policies
+        # produce identical scores and margins.
+        intersection_ids = sorted(cvo_values.keys())
 
         # Older callers may not provide belief ages.
         # Without age information, assume no forced refresh.
@@ -132,7 +134,10 @@ class NetworkObservationPlanner:
                 raise ValueError("Belief age cannot be negative.")
 
             # Stale beliefs are prioritized before CVO-eligible candidates.
-            if age >= self.max_belief_age:
+            if (
+                self.max_belief_age is not None
+                and age >= self.max_belief_age
+            ):
                 forced.append((intersection_id, age))
             elif cvo > cost:
                 eligible.append((intersection_id, cvo, age, margin))
