@@ -1340,10 +1340,12 @@ def run_network_experiment(
                             max(
                                 expected_result["expected_regret"]
                                 / expected_state["score_scale"],
-                                0.0,
+                                1e-9,
                             ),
                             1.0,
                         )
+                        # Keep zero-regret intersections rankable so the
+                        # planner fills the same top-k budget as round-robin.
                         hypothetical_action = ""
                         binary_cvo = None
                     else:
