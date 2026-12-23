@@ -33,7 +33,7 @@ if str(PROJECT_ROOT) not in sys.path:
 from src.experiments import network_runner  # noqa: E402
 
 SCENARIOS = ("low", "medium", "high")
-ALL_STRATEGIES = ("always", "periodic", "state_change", "aoi", "cvo", "regret", "expected_regret")
+ALL_STRATEGIES = ("always", "periodic", "state_change", "aoi", "age_only", "cvo", "regret", "expected_regret")
 TRAIN_SEEDS = {1, 2, 3}
 MEASUREMENT_START, MEASUREMENT_END = 60, 600
 EXPECTED_ROWS = 5 * 599            # full log: 5 intersections x 599 steps
@@ -76,7 +76,7 @@ def is_complete(directory: Path, strategy=None, belief_correction_mode="none") -
             "predictive_control_rounded",
         ):
             required_files.append("belief_correction.csv")
-    elif strategy == "expected_regret":
+    elif strategy in ("expected_regret", "age_only"):
         required_files.append("decision.csv")
 
     for filename in required_files:
