@@ -37,6 +37,7 @@ strategies:
   - state_change
   - aoi
   - cvo
+  - age_only
   - expected_regret
 
 
