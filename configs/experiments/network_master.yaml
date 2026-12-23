@@ -56,16 +56,6 @@ acquisition:
 cvo:
   hypothetical_east_queue_delta: 5
 
-expected_regret:
-  # Future horizon matches the existing temporal queue prediction model.
-  scenario_samples: 32
-  random_seed: 71
-  # The current temporal model was trained with the original strategy labels.
-  # "cvo" is used as the nearest existing adaptive-policy context.
-  reference_strategy: cvo
-  score_scale: 10.0
-  residual_calibration_seed: 3
-
   cost_weights:
     compute: 0.3333333333
     communication: 0.3333333333
@@ -75,6 +65,15 @@ expected_regret:
     compute: 100
     communication: 5
     latency: 200
+
+
+expected_regret:
+  # Future horizon matches the existing temporal queue prediction model.
+  scenario_samples: 32
+  random_seed: 71
+  # The temporal model was trained with original strategy categories.
+  # "cvo" is the closest existing adaptive-policy category.
+  reference_strategy: cvo
 
 
 evaluation:
