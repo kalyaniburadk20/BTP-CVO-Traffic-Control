@@ -102,6 +102,7 @@ class ExpectedRegretQualityTests(unittest.TestCase):
                 "time": 71.0,
                 "actual_future_flip": None,
                 "actual_future_regret": 0.0,
+                "future_pressure_tie": True,
                 "future_zero_queue_tie": True,
                 "predicted_north_queue": 0.0,
                 "actual_future_north_queue": 0.0,
