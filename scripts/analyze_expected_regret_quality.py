@@ -443,8 +443,22 @@ def intersection_flip_summary(
         probabilities = [
             float(row["predicted_flip_probability"]) for row in flip_rows
         ]
+        point_rows = [
+            row for row in flip_rows
+            if all(
+                row.get(f"predicted_{direction}_queue") is not None
+                and row.get(f"predicted_{direction}_queue") != ""
+                for direction in DIRECTIONS
+            )
+        ]
+        point_labels = [
+            int(row["actual_future_flip"]) for row in point_rows
+        ]
+        point_probabilities = [
+            float(row["predicted_flip_probability"]) for row in point_rows
+        ]
         point_flip_scores = []
-        for row in flip_rows:
+        for row in point_rows:
             predicted_ns = (
                 float(row["predicted_north_queue"])
                 + float(row["predicted_south_queue"])
@@ -504,7 +518,8 @@ def intersection_flip_summary(
                 else float("nan")
             ),
             "flip_roc_auc": binary_auc(labels, probabilities),
-            "point_margin_roc_auc": binary_auc(labels, point_flip_scores),
+            "point_forecast_rows": len(point_rows),
+            "point_margin_roc_auc": binary_auc(point_labels, point_flip_scores),
             "point_action_flip_rate_pct": (
                 100.0 * mean_or_nan([float(value) for value in point_flip_predictions])
                 if point_flip_predictions else float("nan")
@@ -512,25 +527,25 @@ def intersection_flip_summary(
             "point_action_accuracy": (
                 mean_or_nan([
                     float(prediction == label)
-                    for prediction, label in zip(point_flip_predictions, labels)
-                ]) if labels else float("nan")
+                    for prediction, label in zip(point_flip_predictions, point_labels)
+                ]) if point_labels else float("nan")
             ),
             "point_action_precision": (
                 sum(
                     prediction == 1 and label == 1
-                    for prediction, label in zip(point_flip_predictions, labels)
+                    for prediction, label in zip(point_flip_predictions, point_labels)
                 ) / sum(point_flip_predictions)
                 if sum(point_flip_predictions) else float("nan")
             ),
             "point_action_recall": (
                 sum(
                     prediction == 1 and label == 1
-                    for prediction, label in zip(point_flip_predictions, labels)
-                ) / sum(labels)
-                if sum(labels) else float("nan")
+                    for prediction, label in zip(point_flip_predictions, point_labels)
+                ) / sum(point_labels)
+                if sum(point_labels) else float("nan")
             ),
             "point_margin_sampler_probability_corr": pearson_or_nan(
-                point_flip_scores, probabilities
+                point_flip_scores, point_probabilities
             ),
             "total_acquisition_rate_pct": (
                 100.0 * len(acquired) / len(subset) if subset else float("nan")
