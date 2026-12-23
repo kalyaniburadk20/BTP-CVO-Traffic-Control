@@ -1,4 +1,7 @@
+import csv
+import tempfile
 import unittest
+from pathlib import Path
 
 from scripts.analyze_expected_regret_quality import (
     action_from_traffic,
@@ -6,6 +9,7 @@ from scripts.analyze_expected_regret_quality import (
     build_run_suffix,
     summarize_records,
 )
+from src.cvo.network_decision_logger import NetworkDecisionLogger
 
 
 class ExpectedRegretQualityTests(unittest.TestCase):
@@ -66,6 +70,104 @@ class ExpectedRegretQualityTests(unittest.TestCase):
         self.assertEqual(summary["forced_selected_future_loss_mean"], 4.0)
         self.assertEqual(summary["ranked_selected_future_loss_mean"], 3.0)
         self.assertEqual(summary["ordinary_skipped_future_loss_mean"], 2.0)
+
+    def test_all_window_summary_keeps_future_ties_in_regret_metrics(self):
+        base = {
+            "seed": 7,
+            "time": 70.0,
+            "predicted_flip_probability": 0.4,
+            "predicted_expected_regret": 1.0,
+            "current_action_mismatch": 0,
+            "current_pressure_gap": 0.0,
+            "acquired": False,
+            "forced_refresh": False,
+        }
+        records = [
+            {
+                **base,
+                "actual_future_flip": 1,
+                "actual_future_regret": 4.0,
+                "future_zero_queue_tie": False,
+                "predicted_north_queue": 2.0,
+                "actual_future_north_queue": 3.0,
+                "predicted_south_queue": 1.0,
+                "actual_future_south_queue": 1.0,
+                "predicted_east_queue": 0.0,
+                "actual_future_east_queue": 0.0,
+                "predicted_west_queue": 0.0,
+                "actual_future_west_queue": 0.0,
+            },
+            {
+                **base,
+                "time": 71.0,
+                "actual_future_flip": None,
+                "actual_future_regret": 0.0,
+                "future_zero_queue_tie": True,
+                "predicted_north_queue": 0.0,
+                "actual_future_north_queue": 0.0,
+                "predicted_south_queue": 0.0,
+                "actual_future_south_queue": 0.0,
+                "predicted_east_queue": 0.0,
+                "actual_future_east_queue": 0.0,
+                "predicted_west_queue": 0.0,
+                "actual_future_west_queue": 0.0,
+            },
+        ]
+
+        summary = summarize_records(records)
+
+        self.assertEqual(summary["rows"], 2)
+        self.assertEqual(summary["flip_evaluable_rows"], 1)
+        self.assertEqual(summary["future_tie_count"], 1)
+        self.assertEqual(summary["future_zero_queue_ties"], 1)
+        self.assertEqual(summary["actual_future_regret_mean"], 2.0)
+        self.assertEqual(summary["expected_regret_mae"], 1.0)
+        self.assertEqual(summary["queue_forecast_rows"], 2)
+        self.assertEqual(summary["north_queue_mae"], 0.5)
+
+    def test_decision_logger_writes_directional_queue_forecasts(self):
+        cost_result = {
+            "raw_compute": 1.0,
+            "raw_communication": 2.0,
+            "raw_latency": 3.0,
+            "normalized_compute": 0.1,
+            "normalized_communication": 0.2,
+            "normalized_latency": 0.3,
+            "compute_weight": 1.0 / 3.0,
+            "communication_weight": 1.0 / 3.0,
+            "latency_weight": 1.0 / 3.0,
+            "total_cost": 2.0,
+        }
+        with tempfile.TemporaryDirectory() as directory:
+            output = Path(directory) / "decision.csv"
+            logger = NetworkDecisionLogger(str(output))
+            logger.log(
+                time=70.0,
+                intersection_id="J5",
+                current_action="EW_GREEN",
+                hypothetical_action="",
+                cvo=None,
+                cost_result=cost_result,
+                decision=True,
+                planner_strategy="expected_regret",
+                expected_regret=0.5,
+                flip_probability=0.25,
+                mean_regret_if_flip=2.0,
+                scenario_count=32,
+                predicted_queues={
+                    "north": 1.25,
+                    "south": 2.5,
+                    "east": 0.75,
+                    "west": 0.0,
+                },
+            )
+            with output.open("r", newline="", encoding="utf-8") as handle:
+                row = next(csv.DictReader(handle))
+
+        self.assertEqual(float(row["predicted_north_queue"]), 1.25)
+        self.assertEqual(float(row["predicted_south_queue"]), 2.5)
+        self.assertEqual(float(row["predicted_east_queue"]), 0.75)
+        self.assertEqual(float(row["predicted_west_queue"]), 0.0)
 
     def test_build_run_suffix_matches_v2_age_cap_folder(self):
         suffix = build_run_suffix(
