@@ -4,6 +4,7 @@ from scripts.analyze_expected_regret_quality import (
     action_from_traffic,
     binary_auc,
     build_run_suffix,
+    summarize_records,
 )
 
 
@@ -34,6 +35,35 @@ class ExpectedRegretQualityTests(unittest.TestCase):
         labels = [0, 1, 0, 1]
         scores = [0.1, 0.8, 0.4, 0.8]
         self.assertAlmostEqual(binary_auc(labels, scores), 1.0)
+
+    def test_selection_summary_separates_forced_and_score_ranked(self):
+        base = {
+            "predicted_flip_probability": 0.25,
+            "actual_future_flip": 1,
+            "predicted_expected_regret": 1.0,
+            "current_action_mismatch": 0,
+            "current_pressure_gap": 0.0,
+        }
+        records = [
+            {**base, "acquired": True, "forced_refresh": True,
+             "actual_future_regret": 4.0},
+            {**base, "acquired": True, "forced_refresh": False,
+             "actual_future_regret": 3.0},
+            {**base, "acquired": False, "forced_refresh": False,
+             "actual_future_regret": 2.0},
+            {**base, "acquired": False, "forced_refresh": True,
+             "actual_future_regret": 1.0},
+        ]
+
+        summary = summarize_records(records)
+
+        self.assertEqual(summary["forced_selected_count"], 1)
+        self.assertEqual(summary["ranked_selected_count"], 1)
+        self.assertEqual(summary["forced_but_not_selected_count"], 1)
+        self.assertEqual(summary["ordinary_skipped_count"], 1)
+        self.assertEqual(summary["forced_selected_future_loss_mean"], 4.0)
+        self.assertEqual(summary["ranked_selected_future_loss_mean"], 3.0)
+        self.assertEqual(summary["ordinary_skipped_future_loss_mean"], 2.0)
 
     def test_build_run_suffix_matches_v2_age_cap_folder(self):
         suffix = build_run_suffix(
