@@ -172,7 +172,10 @@ class ExpectedRegretQualityTests(unittest.TestCase):
 
 
     def test_network_edge_mapping_validator_checks_inbound_targets(self):
-        from scripts.audit_network_edge_mapping import validate_edge_targets
+        from scripts.audit_network_edge_mapping import (
+            validate_edge_orientations,
+            validate_edge_targets,
+        )
 
         mapping = {
             "J5": {"west": "J4_to_J5", "east": "E5_to_J5"},
@@ -191,6 +194,33 @@ class ExpectedRegretQualityTests(unittest.TestCase):
             ),
             [],
         )
+        self.assertEqual(
+            validate_edge_orientations(
+                {
+                    "J5": {
+                        "north": "J2_to_J5",
+                        "east": "E5_to_J5",
+                        "south": "S5_to_J5",
+                        "west": "J4_to_J5",
+                    }
+                },
+                {
+                    "J2_to_J5": ("J2", "J5"),
+                    "E5_to_J5": ("E5", "J5"),
+                    "S5_to_J5": ("S5", "J5"),
+                    "J4_to_J5": ("J4", "J5"),
+                },
+                {
+                    "J5": (200.0, 100.0),
+                    "J2": (200.0, 300.0),
+                    "E5": (400.0, 100.0),
+                    "S5": (200.0, -100.0),
+                    "J4": (0.0, 100.0),
+                },
+            ),
+            [],
+        )
+
 
     def test_build_run_suffix_matches_v2_age_cap_folder(self):
         suffix = build_run_suffix(
