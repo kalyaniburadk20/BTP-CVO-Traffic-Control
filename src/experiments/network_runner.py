@@ -1506,7 +1506,7 @@ def run_network_experiment(
                     if strategy == "age_only":
                         belief_age = float(belief.get_age(current_time))
                         max_network_age = max(
-                            float(run_state["beliefs"][intersection_id].get_age(current_time))
+                            float(run_state["beliefs"][iid].get_age(current_time))
                             for iid in INTERSECTIONS
                         )
                         planner_score = max(
