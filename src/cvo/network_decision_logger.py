@@ -43,6 +43,10 @@ class NetworkDecisionLogger:
             "flip_probability",
             "mean_regret_if_flip",
             "scenario_count",
+            "predicted_north_queue",
+            "predicted_south_queue",
+            "predicted_east_queue",
+            "predicted_west_queue",
             "decision",
         ]
 
@@ -74,6 +78,7 @@ class NetworkDecisionLogger:
         flip_probability=None,
         mean_regret_if_flip=None,
         scenario_count=None,
+        predicted_queues=None,
     ):
         """Save one decision plus the exact score/threshold used by the planner.
 
@@ -122,6 +127,22 @@ class NetworkDecisionLogger:
             ),
             "scenario_count": (
                 "" if scenario_count is None else scenario_count
+            ),
+            "predicted_north_queue": (
+                "" if not predicted_queues or predicted_queues.get("north") is None
+                else predicted_queues["north"]
+            ),
+            "predicted_south_queue": (
+                "" if not predicted_queues or predicted_queues.get("south") is None
+                else predicted_queues["south"]
+            ),
+            "predicted_east_queue": (
+                "" if not predicted_queues or predicted_queues.get("east") is None
+                else predicted_queues["east"]
+            ),
+            "predicted_west_queue": (
+                "" if not predicted_queues or predicted_queues.get("west") is None
+                else predicted_queues["west"]
             ),
             "decision": decision_text,
         }
