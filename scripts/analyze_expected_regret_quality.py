@@ -161,6 +161,18 @@ def summarize_records(records: list[dict[str, Any]]) -> dict[str, Any]:
 
     acquired = [r for r in records if r["acquired"]]
     skipped = [r for r in records if not r["acquired"]]
+    forced_selected = [
+        r for r in acquired if r["forced_refresh"]
+    ]
+    ranked_selected = [
+        r for r in acquired if not r["forced_refresh"]
+    ]
+    forced_skipped = [
+        r for r in skipped if r["forced_refresh"]
+    ]
+    ordinary_skipped = [
+        r for r in skipped if not r["forced_refresh"]
+    ]
     selected_loss = [float(r["actual_future_regret"]) for r in acquired]
     skipped_loss = [float(r["actual_future_regret"]) for r in skipped]
 
@@ -220,6 +232,22 @@ def summarize_records(records: list[dict[str, Any]]) -> dict[str, Any]:
         ),
         "selected_actual_future_regret_mean": mean_or_nan(selected_loss),
         "skipped_actual_future_regret_mean": mean_or_nan(skipped_loss),
+        "forced_selected_count": len(forced_selected),
+        "forced_selected_future_loss_mean": mean_or_nan([
+            float(r["actual_future_regret"]) for r in forced_selected
+        ]),
+        "ranked_selected_count": len(ranked_selected),
+        "ranked_selected_future_loss_mean": mean_or_nan([
+            float(r["actual_future_regret"]) for r in ranked_selected
+        ]),
+        "forced_but_not_selected_count": len(forced_skipped),
+        "forced_but_not_selected_future_loss_mean": mean_or_nan([
+            float(r["actual_future_regret"]) for r in forced_skipped
+        ]),
+        "ordinary_skipped_count": len(ordinary_skipped),
+        "ordinary_skipped_future_loss_mean": mean_or_nan([
+            float(r["actual_future_regret"]) for r in ordinary_skipped
+        ]),
         "selected_to_skipped_future_loss_lift": (
             mean_or_nan(selected_loss) / mean_or_nan(skipped_loss)
             if skipped_loss and mean_or_nan(skipped_loss) > 0
@@ -324,11 +352,14 @@ def analyze_run(
     missing_horizon = 0
     current_ties = 0
     future_ties = 0
+    candidate_window_rows = 0
+    missing_prediction_rows = 0
 
     for row in decision_rows:
         t = time_key(row["time"])
         if not (MEASUREMENT_START <= t < MEASUREMENT_END - FORECAST_HORIZON_SECONDS):
             continue
+        candidate_window_rows += 1
 
         intersection_id = row["intersection_id"]
         current_truth = traffic.get((intersection_id, t))
@@ -340,9 +371,18 @@ def analyze_run(
             missing_horizon += 1
             continue
 
+        # The 10-second target is determined from actual queues at t+10.
+        # Exact directional-pressure ties are excluded because the signal phase
+        # in traffic.csv is logged after the controller applies its action.
+        future_action, future_gap = action_from_traffic(future_truth)
+        if future_action is None:
+            future_ties += 1
+            continue
+
         predicted_probability = row.get("flip_probability", "")
         predicted_regret = row.get("expected_regret", "")
         if predicted_probability == "" or predicted_regret == "":
+            missing_prediction_rows += 1
             continue
 
         predicted_probability = float(predicted_probability)
@@ -351,13 +391,6 @@ def analyze_run(
             raise ValueError(
                 f"flip_probability outside [0,1] in {run_id}: {predicted_probability}"
             )
-
-        # The 10-second forecast target is the action from actual queues at t+10
-        # compared with the belief-based action that was available at time t.
-        future_action, future_gap = action_from_traffic(future_truth)
-        if future_action is None:
-            future_ties += 1
-            continue
         belief_action = row["current_action"]
         actual_future_flip = int(future_action != belief_action)
         actual_future_regret = (
@@ -409,7 +442,9 @@ def analyze_run(
         "seed": seed,
         "run_id": run_id,
         "zero_delay_assumption_for_current_correction": immediate_mode,
+        "candidate_window_rows": candidate_window_rows,
         "missing_horizon_pairs": missing_horizon,
+        "missing_prediction_rows": missing_prediction_rows,
         "current_pressure_ties_excluded": current_ties,
         "future_pressure_ties_excluded": future_ties,
         "acquisition_rows": len(acquisition_rows),
@@ -486,6 +521,12 @@ def main() -> None:
         "current_pressure_ties_excluded": sum(
             int(row["current_pressure_ties_excluded"]) for row in seed_summaries
         ),
+        "candidate_window_rows": sum(
+            int(row["candidate_window_rows"]) for row in seed_summaries
+        ),
+        "missing_prediction_rows": sum(
+            int(row["missing_prediction_rows"]) for row in seed_summaries
+        ),
         "future_pressure_ties_excluded": sum(
             int(row["future_pressure_ties_excluded"]) for row in seed_summaries
         ),
@@ -501,9 +542,48 @@ def main() -> None:
     summary_path = out_dir / f"{stem}_quality_summary.csv"
     records_path = out_dir / f"{stem}_quality_records.csv"
     calibration_path = out_dir / f"{stem}_calibration_bins.csv"
+    intersection_path = out_dir / f"{stem}_intersection_summary.csv"
 
     write_csv(summary_path, seed_summaries + [overall])
     write_csv(records_path, all_records)
+
+    intersection_rows = []
+    for intersection_id in INTERSECTIONS:
+        subset = [
+            row for row in all_records
+            if row["intersection_id"] == intersection_id
+        ]
+        if not subset:
+            continue
+        picked = [row for row in subset if row["acquired"]]
+        skipped = [row for row in subset if not row["acquired"]]
+        intersection_rows.append({
+            "intersection_id": intersection_id,
+            "records": len(subset),
+            "acquisition_rate_pct": 100.0 * len(picked) / len(subset),
+            "mean_belief_age_seconds": mean_or_nan([
+                float(row["belief_age"]) for row in subset
+            ]),
+            "mean_predicted_flip_probability": mean_or_nan([
+                float(row["predicted_flip_probability"]) for row in subset
+            ]),
+            "actual_future_flip_rate": mean_or_nan([
+                float(row["actual_future_flip"]) for row in subset
+            ]),
+            "mean_predicted_expected_regret": mean_or_nan([
+                float(row["predicted_expected_regret"]) for row in subset
+            ]),
+            "mean_realized_future_loss_selected": mean_or_nan([
+                float(row["actual_future_regret"]) for row in picked
+            ]),
+            "mean_realized_future_loss_skipped": mean_or_nan([
+                float(row["actual_future_regret"]) for row in skipped
+            ]),
+            "forced_refresh_acquisitions": sum(
+                bool(row["forced_refresh"]) for row in picked
+            ),
+        })
+    write_csv(intersection_path, intersection_rows)
 
     calibration_rows = calibration_bins(all_records, "ALL")
     for seed in args.seeds:
@@ -522,6 +602,22 @@ def main() -> None:
     print(f"Scenario={args.scenario} | Seeds={args.seeds} | Folder suffix={suffix}")
     print(f"Forecast horizon={FORECAST_HORIZON_SECONDS:g}s")
     print(f"Evaluable records={len(all_records)}")
+    print(
+        f"Coverage: candidates={overall['candidate_window_rows']}, "
+        f"future ties excluded={overall['future_pressure_ties_excluded']}, "
+        f"missing horizons={overall['missing_horizon_pairs']}, "
+        f"missing predictions={overall['missing_prediction_rows']}"
+    )
+    print(
+        "Selection attribution: "
+        f"forced-selected={overall['forced_selected_count']} "
+        f"(mean future loss={fmt(overall['forced_selected_future_loss_mean'])}), "
+        f"score-ranked-selected={overall['ranked_selected_count']} "
+        f"(mean future loss={fmt(overall['ranked_selected_future_loss_mean'])}), "
+        f"ordinary-skipped={overall['ordinary_skipped_count']} "
+        f"(mean future loss={fmt(overall['ordinary_skipped_future_loss_mean'])}), "
+        f"forced-but-not-selected={overall['forced_but_not_selected_count']}"
+    )
     print()
     print(
         f"{'seed':<7}{'n':>7}{'flip Brier':>13}{'Brier skill':>13}"
@@ -554,6 +650,34 @@ def main() -> None:
     print(f"Selection future-loss lift      : {fmt(overall['selected_to_skipped_future_loss_lift'])}")
     print(f"Mean top-2 realized-loss capture: {fmt(overall['mean_top2_realized_loss_capture'])}")
     print()
+
+    print("POOLED FLIP-PROBABILITY CALIBRATION BINS")
+    print(f"{'bin':<14}{'n':>8}{'predicted':>14}{'observed':>14}")
+    for row in calibration_rows:
+        if row["seed"] == "ALL":
+            print(
+                f"{row['probability_bin']:<14}{row['count']:>8}"
+                f"{fmt(row['mean_predicted_probability']):>14}"
+                f"{fmt(row['observed_flip_rate']):>14}"
+            )
+    print()
+
+    print("INTERSECTION-LEVEL SUMMARY")
+    print(f"{'id':<6}{'n':>7}{'acq %':>9}{'avg age':>10}"
+          f"{'pred flip':>12}{'actual flip':>13}{'selected loss':>15}"
+          f"{'skipped loss':>14}")
+    for row in intersection_rows:
+        print(
+            f"{row['intersection_id']:<6}{row['records']:>7}"
+            f"{fmt(row['acquisition_rate_pct'], 1):>9}"
+            f"{fmt(row['mean_belief_age_seconds']):>10}"
+            f"{fmt(row['mean_predicted_flip_probability']):>12}"
+            f"{fmt(row['actual_future_flip_rate']):>13}"
+            f"{fmt(row['mean_realized_future_loss_selected']):>15}"
+            f"{fmt(row['mean_realized_future_loss_skipped']):>14}"
+        )
+    print()
+
     print("IMMEDIATE ACTION-MISMATCH DIAGNOSTIC")
     print(f"Pre-acquisition mismatch rate   : {fmt(overall['current_action_mismatch_rate_pre_acquisition'])}")
     print(f"Correction rate among acquisitions: {fmt(overall['selected_current_action_correction_rate'])}")
@@ -566,6 +690,7 @@ def main() -> None:
     print(f"Saved summary : {summary_path}")
     print(f"Saved records : {records_path}")
     print(f"Saved bins    : {calibration_path}")
+    print(f"Saved intersections: {intersection_path}")
 
 
 if __name__ == "__main__":
