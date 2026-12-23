@@ -29,6 +29,9 @@ traffic:
     - low
     - medium
     - high
+    - uneven
+    - bursty
+    - incident
 
 
 strategies:
@@ -72,6 +75,8 @@ expected_regret:
   # Future horizon matches the existing temporal queue prediction model.
   scenario_samples: 32
   random_seed: 71
+  # Stress scenarios currently reuse high-demand held-out residuals.
+  stress_residual_reference: high
   # The temporal model was trained with original strategy categories.
   # "cvo" is the closest existing adaptive-policy category.
   reference_strategy: cvo
