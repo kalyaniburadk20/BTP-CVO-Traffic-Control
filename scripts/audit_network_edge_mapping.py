@@ -16,6 +16,7 @@ from typing import Mapping
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 NETWORK_EDGE_FILE = PROJECT_ROOT / "sumo" / "network" / "edges.edg.xml"
+NETWORK_NODE_FILE = PROJECT_ROOT / "sumo" / "network" / "nodes.nod.xml"
 ROUTE_DIR = PROJECT_ROOT / "sumo" / "routes"
 SCENARIOS = ("low", "medium", "high", "uneven", "bursty", "incident")
 
@@ -41,16 +42,72 @@ def validate_edge_targets(
     return errors
 
 
-def load_edge_targets(path: Path) -> dict[str, str]:
+def load_edge_endpoints(path: Path) -> dict[str, tuple[str, str]]:
     if not path.is_file():
         raise FileNotFoundError(f"SUMO edge definitions not found: {path}")
-    targets = {}
+    endpoints = {}
     for element in ET.parse(path).getroot().findall("edge"):
         edge_id = element.get("id")
+        source = element.get("from")
         target = element.get("to")
-        if edge_id and target:
-            targets[edge_id] = target
-    return targets
+        if edge_id and source and target:
+            endpoints[edge_id] = (source, target)
+    return endpoints
+
+
+def load_node_coordinates(path: Path) -> dict[str, tuple[float, float]]:
+    if not path.is_file():
+        raise FileNotFoundError(f"SUMO node definitions not found: {path}")
+    coordinates = {}
+    for element in ET.parse(path).getroot().findall("node"):
+        node_id = element.get("id")
+        x = element.get("x")
+        y = element.get("y")
+        if node_id and x is not None and y is not None:
+            coordinates[node_id] = (float(x), float(y))
+    return coordinates
+
+
+def validate_edge_orientations(
+    intersection_edges: Mapping[str, Mapping[str, str]],
+    edge_endpoints: Mapping[str, tuple[str, str]],
+    node_coordinates: Mapping[str, tuple[float, float]],
+) -> list[str]:
+    """Check that each configured inbound edge originates in its named cardinal direction."""
+    errors = []
+    for intersection_id, directions in intersection_edges.items():
+        junction_xy = node_coordinates.get(intersection_id)
+        if junction_xy is None:
+            errors.append(f"{intersection_id}: junction node coordinates are missing")
+            continue
+        junction_x, junction_y = junction_xy
+        for direction, edge_id in directions.items():
+            endpoints = edge_endpoints.get(edge_id)
+            if endpoints is None:
+                continue  # Missing-edge errors are reported by validate_edge_targets.
+            source, target = endpoints
+            if target != intersection_id:
+                continue  # Wrong-target errors are reported by validate_edge_targets.
+            source_xy = node_coordinates.get(source)
+            if source_xy is None:
+                errors.append(
+                    f"{intersection_id}.{direction}: source node {source} has no coordinates"
+                )
+                continue
+            source_x, source_y = source_xy
+            correctly_oriented = {
+                "north": source_y > junction_y,
+                "south": source_y < junction_y,
+                "east": source_x > junction_x,
+                "west": source_x < junction_x,
+            }.get(direction, False)
+            if not correctly_oriented:
+                errors.append(
+                    f"{intersection_id}.{direction}: edge {edge_id} source "
+                    f"{source} at ({source_x:g}, {source_y:g}) is not {direction} "
+                    f"of {intersection_id} at ({junction_x:g}, {junction_y:g})"
+                )
+    return errors
 
 
 def count_route_edge_usage(path: Path) -> Counter[str]:
@@ -78,8 +135,18 @@ def main() -> None:
 
     from src.perception.network_traffic_state import INTERSECTION_EDGES
 
-    edge_targets = load_edge_targets(NETWORK_EDGE_FILE)
-    errors = validate_edge_targets(INTERSECTION_EDGES, edge_targets)
+    edge_endpoints = load_edge_endpoints(NETWORK_EDGE_FILE)
+    edge_targets = {
+        edge_id: target
+        for edge_id, (_, target) in edge_endpoints.items()
+    }
+    node_coordinates = load_node_coordinates(NETWORK_NODE_FILE)
+    errors = (
+        validate_edge_targets(INTERSECTION_EDGES, edge_targets)
+        + validate_edge_orientations(
+            INTERSECTION_EDGES, edge_endpoints, node_coordinates
+        )
+    )
 
     scenario_counts = {
         scenario: count_route_edge_usage(ROUTE_DIR / f"{scenario}.rou.xml")
@@ -94,7 +161,7 @@ def main() -> None:
         for error in errors:
             print(f"  ERROR: {error}")
     else:
-        print("TOPOLOGY VALIDATION: PASS (all configured edges exist and enter their mapped junction)")
+        print("TOPOLOGY VALIDATION: PASS (edges exist, enter mapped junctions, and originate in named cardinal directions)")
 
     print()
     print(f"{'junction':<10}{'direction':<12}{'edge':<20}" +
