@@ -106,7 +106,10 @@ def get_network_sumo_config(scenario):
     allowed_scenarios = {
         "low",
         "medium",
-        "high"
+        "high",
+        "uneven",
+        "bursty",
+        "incident",
     }
 
     if scenario not in allowed_scenarios:
@@ -365,6 +368,29 @@ def create_network_budget_manager(
         intersection_ids=INTERSECTIONS
     )
 
+def apply_network_scenario_events(scenario, current_time, run_state):
+    """Apply deterministic scenario events to the SUMO simulation.
+
+    The incident scenario restricts one three-lane corridor to 0.5 m/s
+    between simulation seconds 180 and 300, then restores its nominal speed.
+    """
+    if scenario != "incident":
+        return
+
+    event_state = run_state.setdefault(
+        "scenario_event_state",
+        {"applied": False, "restored": False},
+    )
+
+    if current_time >= 180 and not event_state["applied"]:
+        traci.edge.setMaxSpeed("J1_to_J2", 0.5)
+        event_state["applied"] = True
+
+    if current_time >= 300 and event_state["applied"] and not event_state["restored"]:
+        traci.edge.setMaxSpeed("J1_to_J2", 13.89)
+        event_state["restored"] = True
+
+
 def get_baseline_forced_intersections(beliefs, current_time, config):
     """Return stale intersections forced by the optional baseline safety cap.
 
@@ -496,7 +522,10 @@ def initialize_network_run(
     if scenario not in (
         "low",
         "medium",
-        "high"
+        "high",
+        "uneven",
+        "bursty",
+        "incident",
     ):
         raise ValueError(
             f"Unknown scenario: {scenario}"
@@ -618,10 +647,14 @@ def initialize_network_run(
                 "expected_regret scenario_samples must be positive."
             )
 
+        residual_scenario = (
+            scenario if scenario in ("low", "medium", "high")
+            else str(expected_config.get("stress_residual_reference", "high"))
+        )
         residual_samplers = {
             intersection_id: ResidualBootstrapScenarioSampler.from_csv(
                 csv_path=str(residual_path),
-                scenario=scenario,
+                scenario=residual_scenario,
                 intersection_id=intersection_id,
                 random_seed=random_seed + int(intersection_id[1:]),
             )
@@ -848,6 +881,12 @@ def run_network_pilot(
 
             current_time = (
                 traci.simulation.getTime()
+            )
+
+            apply_network_scenario_events(
+                scenario=scenario,
+                current_time=current_time,
+                run_state=run_state,
             )
 
             cvo_values = {}
