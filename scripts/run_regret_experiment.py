@@ -154,6 +154,13 @@ def main():
                         help="Gaussian standard deviation for measured waiting times.")
     parser.add_argument("--observation-delay-seconds", type=float, default=0.0,
                         help="Observation delivery delay in simulation seconds.")
+    parser.add_argument(
+        "--topk-max-belief-age",
+        type=float,
+        default=None,
+        help="Optional stale-belief refresh threshold in seconds for age_only, "
+             "regret, and expected_regret. Omit to preserve ranking-only behavior.",
+    )
     parser.add_argument("--belief-correction", default="none",
                         choices=("none", "predictive_control",
                                  "predictive_control_rounded"),
@@ -192,6 +199,14 @@ def main():
         sys.exit("Sensor noise standard deviations must be non-negative.")
     if args.observation_delay_seconds < 0:
         sys.exit("Observation delay must be non-negative.")
+    if args.topk_max_belief_age is not None:
+        if args.topk_max_belief_age <= 0:
+            sys.exit("--topk-max-belief-age must be greater than zero.")
+        if not set(args.strategies) & {"age_only", "regret", "expected_regret"}:
+            sys.exit(
+                "--topk-max-belief-age requires at least one ranking-based "
+                "strategy: age_only, regret, or expected_regret."
+            )
     if args.belief_correction != "none" and \
             any(st not in ("cvo", "regret") for st in args.strategies):
         sys.exit("--belief-correction currently supports only the cvo and "
@@ -215,6 +230,8 @@ def main():
             suffix += f"__wn{args.waiting_noise_std:g}".replace(".", "p")
         if args.observation_delay_seconds > 0:
             suffix += f"__d{args.observation_delay_seconds:g}".replace(".", "p")
+        if args.topk_max_belief_age is not None:
+            suffix += f"__agecap{args.topk_max_belief_age:g}".replace(".", "p")
         return f"{run_id}{suffix}"
 
     network_runner.create_network_run_id = tagged_run_id
@@ -250,6 +267,11 @@ def main():
         f"waiting={args.waiting_noise_std}; "
         f"observation delay={args.observation_delay_seconds}s"
     )
+    age_cap_label = (
+        "disabled" if args.topk_max_belief_age is None
+        else f"{args.topk_max_belief_age:g}s"
+    )
+    print(f"top-k stale-belief refresh threshold: {age_cap_label}")
 
     if args.run and pending:
         original_loader = network_runner.load_network_config
@@ -267,6 +289,12 @@ def main():
             config["observation"]["delay_seconds"] = (
                 args.observation_delay_seconds
             )
+            if args.topk_max_belief_age is not None:
+                # Apply the same stale-belief safeguard to all ranking-based
+                # strategies; the original CVO threshold remains independent.
+                config["network"]["topk_max_belief_age"] = (
+                    args.topk_max_belief_age
+                )
             return config
 
         network_runner.load_network_config = loader
