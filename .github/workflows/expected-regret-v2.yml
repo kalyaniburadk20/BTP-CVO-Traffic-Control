@@ -19,5 +19,11 @@ jobs:
           python-version: "3.12"
       - name: Compile Python modules
         run: python -m compileall -q src scripts
-      - name: Run Expected-Regret and feature-history unit tests
-        run: python -m unittest tests.test_expected_regret tests.test_temporal_feature_history -v
+      - name: Run Expected-Regret, feature-history, state-change, and top-k tests
+        run: >-
+          python -m unittest
+          tests.test_expected_regret
+          tests.test_temporal_feature_history
+          tests.test_network_state_change_policy
+          tests.test_network_planner_topk
+          -v
