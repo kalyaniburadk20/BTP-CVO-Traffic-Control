@@ -39,6 +39,10 @@ class NetworkDecisionLogger:
             "belief_age",
             "forced_refresh",
             "eligible_before_budget",
+            "expected_regret",
+            "flip_probability",
+            "mean_regret_if_flip",
+            "scenario_count",
             "decision",
         ]
 
@@ -66,6 +70,10 @@ class NetworkDecisionLogger:
         belief_age=None,
         forced_refresh=None,
         eligible_before_budget=None,
+        expected_regret=None,
+        flip_probability=None,
+        mean_regret_if_flip=None,
+        scenario_count=None,
     ):
         """Save one decision plus the exact score/threshold used by the planner.
 
@@ -102,6 +110,18 @@ class NetworkDecisionLogger:
             "forced_refresh": "" if forced_refresh is None else forced_refresh,
             "eligible_before_budget": (
                 "" if eligible_before_budget is None else eligible_before_budget
+            ),
+            "expected_regret": (
+                "" if expected_regret is None else expected_regret
+            ),
+            "flip_probability": (
+                "" if flip_probability is None else flip_probability
+            ),
+            "mean_regret_if_flip": (
+                "" if mean_regret_if_flip is None else mean_regret_if_flip
+            ),
+            "scenario_count": (
+                "" if scenario_count is None else scenario_count
             ),
             "decision": decision_text,
         }
