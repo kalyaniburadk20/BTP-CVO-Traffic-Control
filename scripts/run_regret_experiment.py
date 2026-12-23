@@ -145,6 +145,12 @@ def main():
                              "intersections (default 2 = original setting).\n"
                              "Runs with a non-default budget are stored in "
                              "folders whose name ends in __k<budget>.")
+    parser.add_argument("--queue-noise-std", type=float, default=0.0,
+                        help="Gaussian standard deviation for measured directional queues.")
+    parser.add_argument("--waiting-noise-std", type=float, default=0.0,
+                        help="Gaussian standard deviation for measured waiting times.")
+    parser.add_argument("--observation-delay-seconds", type=float, default=0.0,
+                        help="Observation delivery delay in simulation seconds.")
     parser.add_argument("--belief-correction", default="none",
                         choices=("none", "predictive_control",
                                  "predictive_control_rounded"),
@@ -174,6 +180,10 @@ def main():
 
     if not 1 <= args.budget <= 5:
         sys.exit("--budget must be between 1 and 5.")
+    if args.queue_noise_std < 0 or args.waiting_noise_std < 0:
+        sys.exit("Sensor noise standard deviations must be non-negative.")
+    if args.observation_delay_seconds < 0:
+        sys.exit("Observation delay must be non-negative.")
     if args.belief_correction != "none" and \
             any(st not in ("cvo", "regret") for st in args.strategies):
         sys.exit("--belief-correction currently supports only the cvo and "
@@ -188,7 +198,16 @@ def main():
         run_id = original_run_id(
             scenario=scenario, strategy=strategy, seed=seed,
             belief_correction_mode=belief_correction_mode)
-        return run_id if args.budget == 2 else f"{run_id}__k{args.budget}"
+        suffix = ""
+        if args.budget != 2:
+            suffix += f"__k{args.budget}"
+        if args.queue_noise_std > 0:
+            suffix += f"__qn{args.queue_noise_std:g}".replace(".", "p")
+        if args.waiting_noise_std > 0:
+            suffix += f"__wn{args.waiting_noise_std:g}".replace(".", "p")
+        if args.observation_delay_seconds > 0:
+            suffix += f"__d{args.observation_delay_seconds:g}".replace(".", "p")
+        return f"{run_id}{suffix}"
 
     network_runner.create_network_run_id = tagged_run_id
 
@@ -217,6 +236,11 @@ def main():
           f"belief_correction={args.belief_correction}")
     print(f"planned runs: {len(plan)} | to run: {len(pending)} | "
           f"already complete (skipped): {len(done)}")
+    print(
+        f"sensor noise std: queue={args.queue_noise_std}, "
+        f"waiting={args.waiting_noise_std}; "
+        f"observation delay={args.observation_delay_seconds}s"
+    )
 
     if args.run and pending:
         original_loader = network_runner.load_network_config
@@ -226,6 +250,14 @@ def main():
             config["random"]["seeds"] = sorted(
                 set(config["random"]["seeds"]) | set(args.seeds))
             config["network"]["observation_budget"] = args.budget
+            config.setdefault("observation", {})
+            config["observation"]["noise"] = {
+                "queue_stddev": args.queue_noise_std,
+                "waiting_stddev": args.waiting_noise_std,
+            }
+            config["observation"]["delay_seconds"] = (
+                args.observation_delay_seconds
+            )
             return config
 
         network_runner.load_network_config = loader
