@@ -177,9 +177,12 @@ def summarize_records(records: list[dict[str, Any]]) -> dict[str, Any]:
     skipped_loss = [float(r["actual_future_regret"]) for r in skipped]
 
     # Per-timestep capture of the two largest realized 10-second losses.
-    by_time: dict[float, list[dict[str, Any]]] = defaultdict(list)
+    by_time: dict[tuple[int, float], list[dict[str, Any]]] = defaultdict(list)
     for record in records:
-        by_time[float(record["time"])].append(record)
+        # A timestep in one seed is a separate network state from the same
+        # numeric timestep in another seed; never pool them together.
+        key = (int(record["seed"]), float(record["time"]))
+        by_time[key].append(record)
     capture_values = []
     for timestep_rows in by_time.values():
         ordered = sorted(
