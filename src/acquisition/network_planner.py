@@ -47,6 +47,7 @@ class NetworkObservationPlanner:
         cost_values,
         decision_margins,
         belief_ages=None,
+        pending_intersections=None,
     ):
         """
         Select intersections for observation.
@@ -64,6 +65,10 @@ class NetworkObservationPlanner:
 
         belief_ages : dict, optional
             {intersection_id: age of the current belief}
+
+        pending_intersections : iterable, optional
+            Intersections with an observation currently in flight. They are
+            excluded to prevent duplicate requests while delivery is pending.
 
         Returns
         -------
@@ -96,10 +101,19 @@ class NetworkObservationPlanner:
                 "cvo_values and belief_ages must contain the same intersections."
             )
 
+        pending = set(pending_intersections or ())
+        unknown_pending = pending - intersection_ids
+        if unknown_pending:
+            raise ValueError(
+                f"pending_intersections contains unknown IDs: {sorted(unknown_pending)}"
+            )
+
         forced = []
         eligible = []
 
         for intersection_id in intersection_ids:
+            if intersection_id in pending:
+                continue
             cvo = cvo_values[intersection_id]
             cost = cost_values[intersection_id]
             margin = decision_margins[intersection_id]
