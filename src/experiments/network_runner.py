@@ -1543,6 +1543,12 @@ def run_network_experiment(
                             future_queue_scenarios=future_scenarios,
                             controller=controller,
                         )
+                        expected_result["predicted_queues"] = {
+                            direction: float(
+                                predicted_queues[f"predicted_{direction}_queue"]
+                            )
+                            for direction in ("north", "south", "east", "west")
+                        }
                         expected_regret_results[intersection_id] = expected_result
                         planner_score = max(
                             expected_result["expected_regret"], 0.0
@@ -1871,6 +1877,9 @@ def run_network_experiment(
                         ),
                         scenario_count=(
                             expected_regret_results.get(intersection_id, {}).get("scenario_count")
+                        ),
+                        predicted_queues=(
+                            expected_regret_results.get(intersection_id, {}).get("predicted_queues")
                         ),
                         decision=(
                             intersection_id in selected
