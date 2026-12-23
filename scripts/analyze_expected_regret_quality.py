@@ -348,6 +348,157 @@ def summarize_records(records: list[dict[str, Any]]) -> dict[str, Any]:
     return result
 
 
+def directional_forecast_summary(
+    records: list[dict[str, Any]],
+) -> list[dict[str, Any]]:
+    """Summarize point-forecast errors by junction and direction.
+
+    Reports all-window metrics plus separate actual-positive and actual-zero
+    subsets so a large number of empty queues cannot hide active-queue errors.
+    """
+    output = []
+    for intersection_id in INTERSECTIONS:
+        intersection_rows = [
+            row for row in records
+            if row["intersection_id"] == intersection_id
+        ]
+        for direction in DIRECTIONS:
+            pairs = [
+                (
+                    float(row[f"predicted_{direction}_queue"]),
+                    float(row[f"actual_future_{direction}_queue"]),
+                )
+                for row in intersection_rows
+                if row.get(f"predicted_{direction}_queue") is not None
+                and row.get(f"actual_future_{direction}_queue") is not None
+            ]
+            if not pairs:
+                continue
+            active = [
+                (predicted, actual)
+                for predicted, actual in pairs if actual > 0.0
+            ]
+            empty = [
+                (predicted, actual)
+                for predicted, actual in pairs if actual == 0.0
+            ]
+
+            def metrics(subset):
+                errors = [predicted - actual for predicted, actual in subset]
+                return {
+                    "mae": mean_or_nan([abs(error) for error in errors]),
+                    "rmse": (
+                        math.sqrt(mean_or_nan([error ** 2 for error in errors]))
+                        if errors else float("nan")
+                    ),
+                    "bias": mean_or_nan(errors),
+                    "mean_predicted": mean_or_nan([
+                        predicted for predicted, _ in subset
+                    ]),
+                    "mean_actual": mean_or_nan([
+                        actual for _, actual in subset
+                    ]),
+                }
+
+            all_metrics = metrics(pairs)
+            active_metrics = metrics(active)
+            empty_metrics = metrics(empty)
+            output.append({
+                "intersection_id": intersection_id,
+                "direction": direction,
+                "records": len(pairs),
+                "actual_positive_count": len(active),
+                "actual_positive_pct": 100.0 * len(active) / len(pairs),
+                "actual_zero_count": len(empty),
+                "all_window_mae": all_metrics["mae"],
+                "all_window_rmse": all_metrics["rmse"],
+                "all_window_bias": all_metrics["bias"],
+                "all_window_mean_predicted": all_metrics["mean_predicted"],
+                "all_window_mean_actual": all_metrics["mean_actual"],
+                "positive_queue_mae": active_metrics["mae"],
+                "positive_queue_rmse": active_metrics["rmse"],
+                "positive_queue_bias": active_metrics["bias"],
+                "positive_queue_mean_predicted": active_metrics["mean_predicted"],
+                "positive_queue_mean_actual": active_metrics["mean_actual"],
+                "zero_queue_mae": empty_metrics["mae"],
+                "zero_queue_mean_predicted": empty_metrics["mean_predicted"],
+            })
+    return output
+
+
+def intersection_flip_summary(
+    records: list[dict[str, Any]],
+) -> list[dict[str, Any]]:
+    """Compute junction-level flip discrimination and score-only selection lift."""
+    output = []
+    for intersection_id in INTERSECTIONS:
+        subset = [
+            row for row in records
+            if row["intersection_id"] == intersection_id
+        ]
+        flip_rows = [
+            row for row in subset if row["actual_future_flip"] is not None
+        ]
+        labels = [int(row["actual_future_flip"]) for row in flip_rows]
+        probabilities = [
+            float(row["predicted_flip_probability"]) for row in flip_rows
+        ]
+        observed = mean_or_nan([float(label) for label in labels])
+        predicted = mean_or_nan(probabilities)
+        brier = mean_or_nan([
+            (probability - label) ** 2
+            for probability, label in zip(probabilities, labels)
+        ])
+        baseline = (
+            observed * (1.0 - observed) if flip_rows else float("nan")
+        )
+        acquired = [row for row in subset if row["acquired"]]
+        ranked = [
+            row for row in acquired if not row["forced_refresh"]
+        ]
+        ordinary_skipped = [
+            row for row in subset
+            if not row["acquired"] and not row["forced_refresh"]
+        ]
+        ranked_losses = [
+            float(row["actual_future_regret"]) for row in ranked
+        ]
+        skipped_losses = [
+            float(row["actual_future_regret"]) for row in ordinary_skipped
+        ]
+        ranked_mean = mean_or_nan(ranked_losses)
+        skipped_mean = mean_or_nan(skipped_losses)
+        output.append({
+            "intersection_id": intersection_id,
+            "all_window_records": len(subset),
+            "flip_evaluable_records": len(flip_rows),
+            "predicted_flip_probability": predicted,
+            "observed_flip_rate": observed,
+            "flip_underprediction_pp": (
+                100.0 * (observed - predicted)
+                if flip_rows else float("nan")
+            ),
+            "flip_brier": brier,
+            "flip_brier_skill_vs_local_climatology": (
+                1.0 - brier / baseline
+                if math.isfinite(baseline) and baseline > 0
+                else float("nan")
+            ),
+            "flip_roc_auc": binary_auc(labels, probabilities),
+            "total_acquisition_rate_pct": (
+                100.0 * len(acquired) / len(subset) if subset else float("nan")
+            ),
+            "score_ranked_acquisitions": len(ranked),
+            "score_ranked_selected_loss_mean": ranked_mean,
+            "ordinary_skipped_loss_mean": skipped_mean,
+            "score_ranked_selection_lift": (
+                ranked_mean / skipped_mean
+                if skipped_mean > 0 else float("nan")
+            ),
+        })
+    return output
+
+
 def calibration_bins(records: list[dict[str, Any]], seed_label: str) -> list[dict[str, Any]]:
     records = [
         record for record in records
@@ -671,6 +822,8 @@ def main() -> None:
     records_path = out_dir / f"{stem}_quality_records.csv"
     calibration_path = out_dir / f"{stem}_calibration_bins.csv"
     intersection_path = out_dir / f"{stem}_intersection_summary.csv"
+    directional_path = out_dir / f"{stem}_directional_forecast_summary.csv"
+    flip_intersection_path = out_dir / f"{stem}_intersection_flip_summary.csv"
 
     write_csv(summary_path, seed_summaries + [overall])
     write_csv(records_path, all_records)
@@ -722,6 +875,13 @@ def main() -> None:
             ),
         })
     write_csv(intersection_path, intersection_rows)
+
+    directional_rows = directional_forecast_summary(all_records)
+    if directional_rows:
+        write_csv(directional_path, directional_rows)
+
+    intersection_flip_rows = intersection_flip_summary(all_records)
+    write_csv(flip_intersection_path, intersection_flip_rows)
 
     calibration_rows = calibration_bins(all_records, "ALL")
     for seed in args.seeds:
@@ -807,7 +967,7 @@ def main() -> None:
             )
     print()
 
-    print("DIRECTIONAL QUEUE FORECAST ERRORS (blank until logs include forecast columns)")
+    print("DIRECTIONAL QUEUE FORECAST ERRORS (all windows; point RF forecast vs actual t+10)")
     print(f"{'direction':<12}{'MAE':>10}{'RMSE':>10}{'bias':>10}")
     for direction in DIRECTIONS:
         print(
@@ -847,6 +1007,8 @@ def main() -> None:
     print(f"Saved records : {records_path}")
     print(f"Saved bins    : {calibration_path}")
     print(f"Saved intersections: {intersection_path}")
+    print(f"Saved junction-direction forecast errors: {directional_path}")
+    print(f"Saved junction flip/selection diagnostics: {flip_intersection_path}")
     if overall["queue_forecast_rows"] == 0:
         print("NOTE: existing decision.csv files predate directional forecast logging.")
         print("      New Expected-Regret runs will include predicted queue columns.")
