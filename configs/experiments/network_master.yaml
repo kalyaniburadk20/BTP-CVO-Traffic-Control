@@ -82,6 +82,16 @@ expected_regret:
   reference_strategy: cvo
 
 
+observation:
+  # Zero noise/delay preserve the original perfect, immediate observation.
+  # Enable through --queue-noise-std, --waiting-noise-std, and
+  # --observation-delay-seconds in scripts/run_regret_experiment.py.
+  noise:
+    queue_stddev: 0.0
+    waiting_stddev: 0.0
+  delay_seconds: 0.0
+
+
 evaluation:
   metrics:
     resource:
