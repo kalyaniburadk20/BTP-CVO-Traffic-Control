@@ -443,6 +443,25 @@ def intersection_flip_summary(
         probabilities = [
             float(row["predicted_flip_probability"]) for row in flip_rows
         ]
+        point_flip_scores = []
+        for row in flip_rows:
+            predicted_ns = (
+                float(row["predicted_north_queue"])
+                + float(row["predicted_south_queue"])
+            )
+            predicted_ew = (
+                float(row["predicted_east_queue"])
+                + float(row["predicted_west_queue"])
+            )
+            if row["current_action"] == "NS_GREEN":
+                point_flip_scores.append(predicted_ew - predicted_ns)
+            elif row["current_action"] == "EW_GREEN":
+                point_flip_scores.append(predicted_ns - predicted_ew)
+            else:
+                point_flip_scores.append(0.0)
+        point_flip_predictions = [
+            int(score > 0.0) for score in point_flip_scores
+        ]
         observed = mean_or_nan([float(label) for label in labels])
         predicted = mean_or_nan(probabilities)
         brier = mean_or_nan([
@@ -485,6 +504,34 @@ def intersection_flip_summary(
                 else float("nan")
             ),
             "flip_roc_auc": binary_auc(labels, probabilities),
+            "point_margin_roc_auc": binary_auc(labels, point_flip_scores),
+            "point_action_flip_rate_pct": (
+                100.0 * mean_or_nan([float(value) for value in point_flip_predictions])
+                if point_flip_predictions else float("nan")
+            ),
+            "point_action_accuracy": (
+                mean_or_nan([
+                    float(prediction == label)
+                    for prediction, label in zip(point_flip_predictions, labels)
+                ]) if labels else float("nan")
+            ),
+            "point_action_precision": (
+                sum(
+                    prediction == 1 and label == 1
+                    for prediction, label in zip(point_flip_predictions, labels)
+                ) / sum(point_flip_predictions)
+                if sum(point_flip_predictions) else float("nan")
+            ),
+            "point_action_recall": (
+                sum(
+                    prediction == 1 and label == 1
+                    for prediction, label in zip(point_flip_predictions, labels)
+                ) / sum(labels)
+                if sum(labels) else float("nan")
+            ),
+            "point_margin_sampler_probability_corr": pearson_or_nan(
+                point_flip_scores, probabilities
+            ),
             "total_acquisition_rate_pct": (
                 100.0 * len(acquired) / len(subset) if subset else float("nan")
             ),
@@ -967,6 +1014,20 @@ def main() -> None:
             )
     print()
 
+    print("POINT FORECAST VS RESIDUAL-SAMPLER FLIP DISCRIMINATION")
+    print(f"{'id':<6}{'flip n':>8}{'sampler AUC':>13}{'point AUC':>12}"
+          f"{'point acc':>12}{'point flip %':>14}{'score corr':>12}")
+    for row in intersection_flip_rows:
+        print(
+            f"{row['intersection_id']:<6}"
+            f"{row['flip_evaluable_records']:>8}"
+            f"{fmt(row['flip_roc_auc']):>13}"
+            f"{fmt(row['point_margin_roc_auc']):>12}"
+            f"{fmt(row['point_action_accuracy']):>12}"
+            f"{fmt(row['point_action_flip_rate_pct']):>14.1f}"
+            f"{fmt(row['point_margin_sampler_probability_corr']):>12}"
+        )
+    print()
     print("DIRECTIONAL QUEUE FORECAST ERRORS (all windows; point RF forecast vs actual t+10)")
     print(f"{'direction':<12}{'MAE':>10}{'RMSE':>10}{'bias':>10}")
     for direction in DIRECTIONS:
