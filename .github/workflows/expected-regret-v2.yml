@@ -28,4 +28,5 @@ jobs:
           tests.test_network_planner_topk
           tests.test_observation_model
           tests.test_stress_scenario_files
+          tests.test_expected_regret_quality
           -v
