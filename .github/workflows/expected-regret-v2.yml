@@ -26,4 +26,6 @@ jobs:
           tests.test_temporal_feature_history
           tests.test_network_state_change_policy
           tests.test_network_planner_topk
+          tests.test_observation_model
+          tests.test_stress_scenario_files
           -v
