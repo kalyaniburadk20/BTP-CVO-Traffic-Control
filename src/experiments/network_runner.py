@@ -57,11 +57,12 @@ STRATEGIES = [
     "aoi",
     "cvo",
     "regret",
-    "expected_regret"
+    "expected_regret",
+    "age_only"
 ]
 
 # Strategies that use the CVO-style planner / logging pipeline.
-CVO_FAMILY = ("cvo", "regret", "expected_regret")
+CVO_FAMILY = ("cvo", "regret", "expected_regret", "age_only")
 
 PREDICTIVE_BELIEF_MODES = (
     "predictive_control",
@@ -513,10 +514,10 @@ def initialize_network_run(
 
     if (
         belief_correction_mode in PREDICTIVE_BELIEF_MODES
-        and strategy not in CVO_FAMILY
+        and strategy not in ("cvo", "regret")
     ):
         raise ValueError(
-            "Predictive-control ablation currently requires strategy='cvo'."
+            "Predictive-control ablation currently supports strategy='cvo' or 'regret'."
         )
 
     if seed not in config["random"]["seeds"]:
@@ -808,9 +809,9 @@ def run_network_pilot(
         calculate_decision_margin
     )
 
-    if strategy == "expected_regret":
+    if strategy in ("expected_regret", "age_only"):
         raise ValueError(
-            "Expected-Regret v2 is supported by run_network_experiment, not the short pilot."
+            f"{strategy} is supported by run_network_experiment, not the short pilot."
         )
 
     run_state = initialize_network_run(
@@ -1305,7 +1306,16 @@ def run_network_experiment(
 
                     current_action = controller.choose_action(belief)
 
-                    if strategy == "expected_regret":
+                    if strategy == "age_only":
+                        max_age = float(config["network"]["max_belief_age"])
+                        belief_age = belief.get_age(current_time)
+                        planner_score = max(
+                            min(float(belief_age) / max(max_age, 1.0), 1.0),
+                            1e-9,
+                        )
+                        hypothetical_action = ""
+                        binary_cvo = None
+                    elif strategy == "expected_regret":
                         from src.cvo.expected_regret import calculate_expected_regret
                         from src.ml.inference import predict_traffic_queues
 
@@ -1363,7 +1373,7 @@ def run_network_experiment(
                     current_actions[intersection_id] = current_action
                     hypothetical_actions[intersection_id] = hypothetical_action
 
-                    if strategy != "expected_regret":
+                    if strategy not in ("expected_regret", "age_only"):
                         run_state["loggers"]["cvo"].log(
                             time=current_time,
                             intersection_id=intersection_id,
@@ -1410,6 +1420,10 @@ def run_network_experiment(
                     # Expected regret is ranked in queue-pressure units after
                     # normalization; equal per-observation costs are enforced
                     # by the shared network budget, not by the old 0.40 CVO gate.
+                    cost_values = {i: 0.0 for i in INTERSECTIONS}
+
+                elif strategy == "age_only":
+                    # Age-only is a top-k ranker, not a cost-threshold policy.
                     cost_values = {i: 0.0 for i in INTERSECTIONS}
 
                 # Capture ages before acquisitions update the beliefs. These
