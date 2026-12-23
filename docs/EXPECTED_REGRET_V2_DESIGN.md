@@ -234,3 +234,31 @@ The branch GitHub Actions workflow compiles Python modules and runs:
 The tests validate the regret calculation, residual sampler, feature history,
 State-Change trigger, top-k selection, sensor noise, and stress scenario XML.
 They do not replace full SUMO integration tests.
+
+## 10. Stale-belief refresh ablation for ranking policies
+
+The ranking-only strategies (age_only, regret, expected_regret) disable forced
+stale refresh by default so that their ranking behavior can be measured in
+isolation. The planner already supports forced refresh through
+`network.topk_max_belief_age`; the experiment launcher exposes this as
+`--topk-max-belief-age`.
+
+Example comparison using the same held-out seeds, scenario, and acquisition
+budget:
+
+    python scripts/run_regret_experiment.py --run \
+        --strategies always age_only regret expected_regret \
+        --scenarios high --seeds 7 8 --budget 2 \
+        --topk-max-belief-age 10
+
+The threshold applies equally to age_only, regret, and expected_regret.
+Original CVO continues using its separate `network.max_belief_age` setting.
+A distinct `__agecap10` suffix is added to result folders so that this
+ablation cannot overwrite the earlier no-cap runs.
+
+The threshold is a forced-refresh trigger, not a mathematical guarantee that
+every belief age stays below 10 seconds: when multiple intersections are
+stale or observations are pending, the fixed network budget can make that
+impossible. The planner serves the oldest available stale beliefs first and
+uses remaining budget slots for the policy's normal ranking. Pending
+observations are excluded to prevent duplicate requests.
