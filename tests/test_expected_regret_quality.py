@@ -173,6 +173,11 @@ class ExpectedRegretQualityTests(unittest.TestCase):
                 "actual_future_flip": 1,
                 "acquired": True,
                 "actual_future_regret": 4.0,
+                "current_action": "NS_GREEN",
+                "predicted_north_queue": 1.0,
+                "predicted_south_queue": 0.0,
+                "predicted_east_queue": 4.0,
+                "predicted_west_queue": 0.0,
             },
             {
                 **base,
@@ -181,6 +186,11 @@ class ExpectedRegretQualityTests(unittest.TestCase):
                 "actual_future_flip": 0,
                 "acquired": False,
                 "actual_future_regret": 2.0,
+                "current_action": "NS_GREEN",
+                "predicted_north_queue": 3.0,
+                "predicted_south_queue": 0.0,
+                "predicted_east_queue": 1.0,
+                "predicted_west_queue": 0.0,
             },
             {
                 **base,
@@ -201,6 +211,12 @@ class ExpectedRegretQualityTests(unittest.TestCase):
         self.assertEqual(j5["score_ranked_selected_loss_mean"], 4.0)
         self.assertEqual(j5["ordinary_skipped_loss_mean"], 2.0)
         self.assertEqual(j5["score_ranked_selection_lift"], 2.0)
+        self.assertEqual(j5["point_margin_roc_auc"], 1.0)
+        self.assertEqual(j5["point_action_flip_rate_pct"], 50.0)
+        self.assertEqual(j5["point_action_accuracy"], 1.0)
+        self.assertEqual(j5["point_action_precision"], 1.0)
+        self.assertEqual(j5["point_action_recall"], 1.0)
+        self.assertEqual(j5["point_margin_sampler_probability_corr"], -1.0)
 
     def test_decision_logger_writes_directional_queue_forecasts(self):
         cost_result = {
