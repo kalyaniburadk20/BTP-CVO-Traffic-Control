@@ -22,6 +22,9 @@ network:
   # Baseline-policy safety refresh is independently configurable.
   # null disables the shared refresh so policy-specific rules can be compared.
   baseline_max_belief_age: null
+  # Ranking-only top-k strategies disable forced stale refresh by default.
+  # Set 10 or 30 to run a safety-refresh ablation.
+  topk_max_belief_age: null
 
 
 traffic:
