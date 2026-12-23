@@ -368,6 +368,91 @@ def create_network_budget_manager(
         intersection_ids=INTERSECTIONS
     )
 
+def _record_observation_delivery(run_state, item):
+    """Make a captured observation available to the controller."""
+    from src.perception.observation import Observation
+
+    intersection_id = item["intersection_id"]
+    measurement_time = float(item["measurement_time"])
+    belief = run_state["beliefs"][intersection_id]
+    last_time = belief.last_observation_time
+    if last_time is not None and measurement_time <= float(last_time):
+        return False
+
+    state = item["traffic_state"]
+    belief.update(
+        Observation(
+            traffic_state=state,
+            timestamp=measurement_time,
+        )
+    )
+
+    expected_state = run_state.get("expected_regret_state")
+    if expected_state is not None:
+        expected_state["history"].record_observation(
+            intersection_id, state, measurement_time
+        )
+
+    belief_corrector = run_state.get("belief_corrector")
+    if belief_corrector is not None:
+        belief_corrector.record_observation(
+            intersection_id=intersection_id,
+            state=state,
+            timestamp=measurement_time,
+        )
+    return True
+
+
+def deliver_pending_observations(run_state, current_time):
+    """Deliver all sensor readings whose configured latency has elapsed."""
+    pending = run_state.get("pending_observations", [])
+    ready = [
+        item for item in pending
+        if float(item["delivery_time"]) <= float(current_time)
+    ]
+    run_state["pending_observations"] = [
+        item for item in pending
+        if float(item["delivery_time"]) > float(current_time)
+    ]
+    ready.sort(
+        key=lambda item: (
+            float(item["delivery_time"]),
+            float(item["measurement_time"]),
+            item["intersection_id"],
+        )
+    )
+    delivered = 0
+    for item in ready:
+        delivered += int(_record_observation_delivery(run_state, item))
+    return delivered
+
+
+def capture_or_schedule_observation(
+    run_state,
+    intersection_id,
+    true_state,
+    current_time,
+):
+    """Apply sensor noise, then deliver now or enqueue for delayed delivery."""
+    observed_state = run_state["observation_model"].apply(
+        true_state,
+        intersection_id=intersection_id,
+        timestamp=current_time,
+    )
+    delay = float(run_state["observation_delay_seconds"])
+    item = {
+        "intersection_id": intersection_id,
+        "measurement_time": float(current_time),
+        "delivery_time": float(current_time) + delay,
+        "traffic_state": observed_state,
+    }
+    if delay <= 0:
+        _record_observation_delivery(run_state, item)
+    else:
+        run_state["pending_observations"].append(item)
+    return item
+
+
 def apply_network_scenario_events(scenario, current_time, run_state):
     """Apply deterministic scenario events to the SUMO simulation.
 
@@ -684,6 +769,30 @@ def initialize_network_run(
         )
 
     # --------------------------------------------------
+    # SENSOR OBSERVATION MODEL
+    # --------------------------------------------------
+
+    from src.perception.observation_model import SensorObservationModel
+
+    observation_config = config.get("observation", {})
+    noise_config = observation_config.get("noise", {})
+    queue_noise_std = float(noise_config.get("queue_stddev", 0.0))
+    waiting_noise_std = float(noise_config.get("waiting_stddev", 0.0))
+    observation_delay_seconds = float(
+        observation_config.get("delay_seconds", 0.0)
+    )
+    if observation_delay_seconds < 0 or not __import__("math").isfinite(
+        observation_delay_seconds
+    ):
+        raise ValueError("observation delay must be finite and non-negative.")
+
+    observation_model = SensorObservationModel(
+        seed=seed,
+        queue_noise_std=queue_noise_std,
+        waiting_noise_std=waiting_noise_std,
+    )
+
+    # --------------------------------------------------
     # LOGGERS
     # --------------------------------------------------
 
@@ -734,6 +843,15 @@ def initialize_network_run(
         "expected_regret_state":
             expected_regret_state,
 
+        "observation_model":
+            observation_model,
+
+        "observation_delay_seconds":
+            observation_delay_seconds,
+
+        "pending_observations":
+            [],
+
         "loggers":
             loggers
     }
@@ -778,11 +896,17 @@ def start_network_sumo(
             intersection_id
         )
 
+        observed_state = run_state["observation_model"].apply(
+            state,
+            intersection_id=intersection_id,
+            timestamp=current_time,
+        )
+
         run_state["beliefs"][
             intersection_id
         ].update(
             Observation(
-                traffic_state=state,
+                traffic_state=observed_state,
                 timestamp=current_time
             )
         )
@@ -790,7 +914,7 @@ def start_network_sumo(
         expected_state = run_state.get("expected_regret_state")
         if expected_state is not None:
             expected_state["history"].record_observation(
-                intersection_id, state, current_time
+                intersection_id, observed_state, current_time
             )
 
         # The State-Change policy's reference must be initialized from the
@@ -804,7 +928,7 @@ def start_network_sumo(
         if belief_corrector is not None:
             belief_corrector.record_observation(
                 intersection_id=intersection_id,
-                state=state,
+                state=observed_state,
                 timestamp=current_time,
             )
 
@@ -882,6 +1006,8 @@ def run_network_pilot(
             current_time = (
                 traci.simulation.getTime()
             )
+
+            deliver_pending_observations(run_state, current_time)
 
             apply_network_scenario_events(
                 scenario=scenario,
@@ -1088,13 +1214,11 @@ def run_network_pilot(
                     intersection_id
                 )
 
-                run_state[
-                    "beliefs"
-                ][intersection_id].update(
-                    Observation(
-                        traffic_state=state,
-                        timestamp=current_time
-                    )
+                capture_or_schedule_observation(
+                    run_state=run_state,
+                    intersection_id=intersection_id,
+                    true_state=state,
+                    current_time=current_time,
                 )
 
                 # State-change reference state must
@@ -1305,6 +1429,8 @@ def run_network_experiment(
             current_time = (
                 traci.simulation.getTime()
             )
+
+            deliver_pending_observations(run_state, current_time)
 
             cvo_values = {}
             binary_cvo_values = {}
@@ -1565,28 +1691,12 @@ def run_network_experiment(
                     )
                 )
 
-                run_state[
-                    "beliefs"
-                ][intersection_id].update(
-                    Observation(
-                        traffic_state=state,
-                        timestamp=current_time
-                    )
+                capture_or_schedule_observation(
+                    run_state=run_state,
+                    intersection_id=intersection_id,
+                    true_state=state,
+                    current_time=current_time,
                 )
-
-                expected_state = run_state.get("expected_regret_state")
-                if expected_state is not None:
-                    expected_state["history"].record_observation(
-                        intersection_id, state, current_time
-                    )
-
-                belief_corrector = run_state.get("belief_corrector")
-                if belief_corrector is not None:
-                    belief_corrector.record_observation(
-                        intersection_id=intersection_id,
-                        state=state,
-                        timestamp=current_time,
-                    )
 
                 # State-change reference state must
                 # only update after actual acquisition.
