@@ -46,17 +46,30 @@ class ResidualBootstrapScenarioSampler:
         scenario: str,
         intersection_id: str,
         random_seed: int = 0,
+        strategy: str | None = None,
     ) -> "ResidualBootstrapScenarioSampler":
         import csv
         rows = []
         with open(csv_path, "r", newline="", encoding="utf-8-sig") as handle:
-            for row in csv.DictReader(handle):
-                if row.get("scenario") == scenario and row.get("intersection_id") == intersection_id:
+            reader = csv.DictReader(handle)
+            if strategy is not None and "strategy" not in (reader.fieldnames or []):
+                raise ValueError(
+                    "Strategy-filtered residual calibration requires a strategy "
+                    "column. Rebuild the residual file with "
+                    "scripts/build_traffic_prediction_residuals.py."
+                )
+            for row in reader:
+                if (
+                    row.get("scenario") == scenario
+                    and row.get("intersection_id") == intersection_id
+                    and (strategy is None or row.get("strategy") == strategy)
+                ):
                     rows.append(row)
         if not rows:
             raise ValueError(
                 "No calibration residuals found for "
-                f"scenario={scenario!r}, intersection_id={intersection_id!r}."
+                f"scenario={scenario!r}, intersection_id={intersection_id!r}, "
+                f"strategy={strategy!r}."
             )
         return cls(rows, random_seed=random_seed)
 

@@ -23,7 +23,7 @@ PROJECT_ROOT = Path(__file__).resolve().parents[1]
 ML_DIR = PROJECT_ROOT / "results" / "processed" / "ml"
 DATASET_PATH = ML_DIR / "traffic_prediction_dataset_temporal_v2.csv"
 MODEL_PATH = ML_DIR / "traffic_prediction_temporal_rf.joblib"
-OUTPUT_PATH = ML_DIR / "traffic_prediction_residuals_seed3.csv"
+OUTPUT_PATH = ML_DIR / "traffic_prediction_residuals_seed3_by_strategy.csv"
 CALIBRATION_SEED = 3
 DIRECTIONS = ("north", "south", "east", "west")
 
@@ -57,7 +57,7 @@ def main() -> None:
     features = list(artifact["features"])
     targets = list(artifact["targets"])
     required = features + targets + [
-        "run_id", "scenario", "intersection_id", "seed"
+        "run_id", "scenario", "intersection_id", "seed", "strategy"
     ]
     missing = sorted(set(required) - set(calibration.columns))
     if missing:
@@ -88,6 +88,7 @@ def main() -> None:
             "scenario": source["scenario"],
             "intersection_id": source["intersection_id"],
             "seed": int(source["seed"]),
+            "strategy": str(source["strategy"]),
         }
         for direction, target_index in target_indices.items():
             row[f"residual_{direction}_queue"] = (
@@ -98,7 +99,7 @@ def main() -> None:
 
     OUTPUT_PATH.parent.mkdir(parents=True, exist_ok=True)
     fieldnames = [
-        "run_id", "scenario", "intersection_id", "seed",
+        "run_id", "scenario", "intersection_id", "seed", "strategy",
         *[f"residual_{direction}_queue" for direction in DIRECTIONS],
     ]
     with OUTPUT_PATH.open("w", newline="", encoding="utf-8") as handle:

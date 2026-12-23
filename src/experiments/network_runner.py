@@ -731,7 +731,7 @@ def initialize_network_run(
 
         expected_config = config.get("expected_regret", {})
         residual_path = Path(PROJECT_ROOT) / "results" / "processed" / "ml" / (
-            "traffic_prediction_residuals_seed3.csv"
+            "traffic_prediction_residuals_seed3_by_strategy.csv"
         )
         if not residual_path.is_file():
             raise FileNotFoundError(
@@ -757,6 +757,7 @@ def initialize_network_run(
                 scenario=residual_scenario,
                 intersection_id=intersection_id,
                 random_seed=random_seed + int(intersection_id[1:]),
+                strategy=reference_strategy,
             )
             for intersection_id in INTERSECTIONS
         }

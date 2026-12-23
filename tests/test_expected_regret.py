@@ -79,6 +79,72 @@ class ExpectedRegretTests(unittest.TestCase):
         forecast = {"north": 3, "south": 1, "east": 2, "west": 1}
         self.assertEqual(first.sample(forecast, 10), second.sample(forecast, 10))
 
+    def test_sampler_filters_residuals_by_strategy(self):
+        import csv
+        import tempfile
+        from pathlib import Path
+
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "residuals.csv"
+            fields = [
+                "scenario", "intersection_id", "strategy",
+                "residual_north_queue", "residual_south_queue",
+                "residual_east_queue", "residual_west_queue",
+            ]
+            with path.open("w", newline="", encoding="utf-8") as handle:
+                writer = csv.DictWriter(handle, fieldnames=fields)
+                writer.writeheader()
+                writer.writerow({
+                    "scenario": "high", "intersection_id": "J1",
+                    "strategy": "always", "residual_north_queue": 8,
+                    "residual_south_queue": 0, "residual_east_queue": 0,
+                    "residual_west_queue": 0,
+                })
+                writer.writerow({
+                    "scenario": "high", "intersection_id": "J1",
+                    "strategy": "cvo", "residual_north_queue": -2,
+                    "residual_south_queue": 0, "residual_east_queue": 0,
+                    "residual_west_queue": 0,
+                })
+
+            sampler = ResidualBootstrapScenarioSampler.from_csv(
+                str(path), "high", "J1", random_seed=3, strategy="cvo"
+            )
+            scenarios = sampler.sample(
+                {"north": 3, "south": 0, "east": 0, "west": 0},
+                n_samples=3,
+            )
+            expected = {
+                "north_queue": 1, "south_queue": 0,
+                "east_queue": 0, "west_queue": 0,
+            }
+            self.assertEqual(scenarios, [expected] * 3)
+
+    def test_sampler_rejects_strategy_filter_on_legacy_residual_file(self):
+        import csv
+        import tempfile
+        from pathlib import Path
+
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "legacy.csv"
+            fields = [
+                "scenario", "intersection_id",
+                "residual_north_queue", "residual_south_queue",
+                "residual_east_queue", "residual_west_queue",
+            ]
+            with path.open("w", newline="", encoding="utf-8") as handle:
+                writer = csv.DictWriter(handle, fieldnames=fields)
+                writer.writeheader()
+                writer.writerow({
+                    "scenario": "high", "intersection_id": "J1",
+                    "residual_north_queue": 0, "residual_south_queue": 0,
+                    "residual_east_queue": 0, "residual_west_queue": 0,
+                })
+            with self.assertRaisesRegex(ValueError, "strategy column"):
+                ResidualBootstrapScenarioSampler.from_csv(
+                    str(path), "high", "J1", strategy="cvo"
+                )
+
     def test_sampler_clips_negative_queues(self):
         sampler = ResidualBootstrapScenarioSampler(
             [{"north": -5, "south": 0, "east": 0, "west": 0}],
