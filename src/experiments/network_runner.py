@@ -2,6 +2,10 @@ import os
 import csv
 import yaml
 import traci
+import time
+from types import SimpleNamespace
+
+from src.perception.network_traffic_state import get_intersection_vehicle_counts
 
 
 # --------------------------------------------------
@@ -359,6 +363,29 @@ def create_network_budget_manager(
         intersection_ids=INTERSECTIONS
     )
 
+def get_baseline_forced_intersections(beliefs, current_time, config):
+    """Return stale intersections forced by the optional baseline safety cap.
+
+    This baseline-only cap is independent of the CVO planner's max_belief_age.
+    Set network.baseline_max_belief_age to null to disable shared forced
+    refresh during policy-isolation experiments.
+    """
+    threshold = config["network"].get(
+        "baseline_max_belief_age",
+        config["network"]["max_belief_age"],
+    )
+    if threshold is None:
+        return []
+    threshold = float(threshold)
+    if threshold < 0:
+        raise ValueError("baseline_max_belief_age cannot be negative.")
+    return [
+        intersection_id
+        for intersection_id, belief in beliefs.items()
+        if belief.get_age(current_time) >= threshold
+    ]
+
+
 # --------------------------------------------------
 # NETWORK LOGGERS
 # --------------------------------------------------
@@ -582,6 +609,7 @@ def initialize_network_run(
 
     return {
         "config": config,
+        "strategy": strategy,
         "run_id": run_id,
         "run_directory": run_directory,
         "sumo_cmd": sumo_cmd,
@@ -879,6 +907,8 @@ def run_network_pilot(
                 # --------------------------------------------------
 
                 requests = {}
+                run_state["trigger_probe_states"] = {}
+                run_state["trigger_probe_elapsed_ms"] = {}
 
                 for intersection_id in INTERSECTIONS:
 
@@ -888,20 +918,17 @@ def run_network_pilot(
 
                     if strategy == "state_change":
 
-                        true_state = (
-                            get_intersection_traffic_state(
-                                intersection_id
-                            )
+                        probe_started = time.perf_counter()
+                        probe_state = get_intersection_vehicle_counts(
+                            intersection_id
                         )
+                        run_state["trigger_probe_states"][intersection_id] = probe_state
+                        run_state["trigger_probe_elapsed_ms"][intersection_id] = (
+                            time.perf_counter() - probe_started
+                        ) * 1000.0
 
-
-                        from src.perception.belief import (
-                            Belief
-                        )
-
-                        temporary_belief = Belief(
-                            state=true_state,
-                            last_observation_time=current_time
+                        temporary_belief = SimpleNamespace(
+                            state=probe_state
                         )
 
                         requests[
@@ -924,21 +951,11 @@ def run_network_pilot(
                             observation_history=[]
                         )
 
-                forced_intersections = [
-                    intersection_id
-                    for intersection_id in INTERSECTIONS
-                    if (
-                        run_state[
-                            "beliefs"
-                        ][intersection_id].get_age(
-                            current_time
-                        ) >= config[
-                            "network"
-                        ][
-                            "max_belief_age"
-                        ]
-                    )
-                ]
+                forced_intersections = get_baseline_forced_intersections(
+                    beliefs=run_state["beliefs"],
+                    current_time=current_time,
+                    config=config,
+                )
 
                 selected = (
                     run_state[
@@ -975,7 +992,7 @@ def run_network_pilot(
                     run_state[
                         "baseline_policies"
                     ][intersection_id].record_acquisition(
-                        state
+                        run_state["trigger_probe_states"][intersection_id]
                     )
 
         # --------------------------------------------------
@@ -1011,7 +1028,13 @@ def run_network_pilot(
                     decision=(
                         intersection_id
                         in selected
-                    )
+                    ),
+                    trigger_probe_calls=(
+                        4 if strategy == "state_change" else 0
+                    ),
+                    trigger_probe_ms=run_state.get(
+                        "trigger_probe_elapsed_ms", {}
+                    ).get(intersection_id, 0.0),
                 )
 
                 if strategy == "cvo":
@@ -1366,19 +1389,17 @@ def run_network_experiment(
 
                     if strategy == "state_change":
 
-                        true_state = (
-                            get_intersection_traffic_state(
-                                intersection_id
-                            )
+                        probe_started = time.perf_counter()
+                        probe_state = get_intersection_vehicle_counts(
+                            intersection_id
                         )
+                        run_state["trigger_probe_states"][intersection_id] = probe_state
+                        run_state["trigger_probe_elapsed_ms"][intersection_id] = (
+                            time.perf_counter() - probe_started
+                        ) * 1000.0
 
-                        from src.perception.belief import (
-                            Belief
-                        )
-
-                        temporary_belief = Belief(
-                            state=true_state,
-                            last_observation_time=current_time
+                        temporary_belief = SimpleNamespace(
+                            state=probe_state
                         )
 
                         requests[
@@ -1527,7 +1548,13 @@ def run_network_experiment(
                     policy=strategy,
                     decision=(
                         intersection_id in selected
-                    )
+                    ),
+                    trigger_probe_calls=(
+                        4 if strategy == "state_change" else 0
+                    ),
+                    trigger_probe_ms=run_state.get(
+                        "trigger_probe_elapsed_ms", {}
+                    ).get(intersection_id, 0.0),
                 )
 
                 if strategy in CVO_FAMILY:
