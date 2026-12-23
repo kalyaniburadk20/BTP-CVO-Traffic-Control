@@ -427,6 +427,14 @@ def deliver_pending_observations(run_state, current_time):
     return delivered
 
 
+def get_pending_intersection_ids(run_state):
+    """Return intersections that already have a reading awaiting delivery."""
+    return {
+        item["intersection_id"]
+        for item in run_state.get("pending_observations", [])
+    }
+
+
 def capture_or_schedule_observation(
     run_state,
     intersection_id,
@@ -1135,7 +1143,10 @@ def run_network_pilot(
                             current_time
                         )
                         for i in INTERSECTIONS
-                    }
+                    },
+                    pending_intersections=get_pending_intersection_ids(
+                        run_state
+                    ),
                 )
 
             else:
@@ -1189,11 +1200,22 @@ def run_network_pilot(
                             observation_history=[]
                         )
 
-                forced_intersections = get_baseline_forced_intersections(
-                    beliefs=run_state["beliefs"],
-                    current_time=current_time,
-                    config=config,
-                )
+                pending_ids = get_pending_intersection_ids(run_state)
+                requests = {
+                    intersection_id: (
+                        request and intersection_id not in pending_ids
+                    )
+                    for intersection_id, request in requests.items()
+                }
+                forced_intersections = [
+                    intersection_id
+                    for intersection_id in get_baseline_forced_intersections(
+                        beliefs=run_state["beliefs"],
+                        current_time=current_time,
+                        config=config,
+                    )
+                    if intersection_id not in pending_ids
+                ]
 
                 selected = (
                     run_state[
@@ -1611,7 +1633,10 @@ def run_network_experiment(
                         cvo_values=cvo_values,
                         cost_values=cost_values,
                         decision_margins=decision_margins,
-                        belief_ages=belief_ages
+                        belief_ages=belief_ages,
+                        pending_intersections=get_pending_intersection_ids(
+                            run_state
+                        ),
                     )
                 )
 
