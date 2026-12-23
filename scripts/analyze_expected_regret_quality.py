@@ -240,9 +240,11 @@ def summarize_records(records: list[dict[str, Any]]) -> dict[str, Any]:
     result = {
         "rows": len(records),
         "flip_evaluable_rows": len(flip_records),
-        "future_tie_count": len(records) - len(flip_records),
+        "future_tie_count": sum(
+            bool(r.get("future_pressure_tie", False)) for r in records
+        ),
         "future_tie_rate": (
-            (len(records) - len(flip_records)) / len(records)
+            sum(bool(r.get("future_pressure_tie", False)) for r in records) / len(records)
             if records else float("nan")
         ),
         "future_zero_queue_ties": sum(
