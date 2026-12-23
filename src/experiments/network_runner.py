@@ -1293,6 +1293,9 @@ def run_network_pilot(
                     trigger_probe_ms=run_state.get(
                         "trigger_probe_elapsed_ms", {}
                     ).get(intersection_id, 0.0),
+                    observation_delay_seconds=run_state.get(
+                        "observation_delay_seconds", 0.0
+                    ),
                 )
 
                 if strategy == "cvo":
