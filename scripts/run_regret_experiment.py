@@ -145,6 +145,9 @@ def main():
                              "intersections (default 2 = original setting).\n"
                              "Runs with a non-default budget are stored in "
                              "folders whose name ends in __k<budget>.")
+    parser.add_argument("--run-tag", default="v2",
+                        help="isolated result-folder suffix; defaults to v2 so "
+                             "new policy runs never reuse historical result folders.")
     parser.add_argument("--queue-noise-std", type=float, default=0.0,
                         help="Gaussian standard deviation for measured directional queues.")
     parser.add_argument("--waiting-noise-std", type=float, default=0.0,
@@ -180,6 +183,11 @@ def main():
 
     if not 1 <= args.budget <= 5:
         sys.exit("--budget must be between 1 and 5.")
+    if not args.run_tag or any(
+        not (character.isalnum() or character in ("-", "_"))
+        for character in args.run_tag
+    ):
+        sys.exit("--run-tag must contain only letters, numbers, hyphens, or underscores.")
     if args.queue_noise_std < 0 or args.waiting_noise_std < 0:
         sys.exit("Sensor noise standard deviations must be non-negative.")
     if args.observation_delay_seconds < 0:
@@ -198,7 +206,7 @@ def main():
         run_id = original_run_id(
             scenario=scenario, strategy=strategy, seed=seed,
             belief_correction_mode=belief_correction_mode)
-        suffix = ""
+        suffix = f"__{args.run_tag}"
         if args.budget != 2:
             suffix += f"__k{args.budget}"
         if args.queue_noise_std > 0:
@@ -234,6 +242,7 @@ def main():
           f"seeds={args.seeds}  budget={args.budget} of 5 per step "
           f"({20 * args.budget}% max acquisition)  "
           f"belief_correction={args.belief_correction}")
+    print(f"result tag: __{args.run_tag} (historical run folders are not reused)")
     print(f"planned runs: {len(plan)} | to run: {len(pending)} | "
           f"already complete (skipped): {len(done)}")
     print(
