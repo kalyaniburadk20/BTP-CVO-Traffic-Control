@@ -229,6 +229,7 @@ def create_network_baseline_policies(
 def create_network_cvo_components(
     config,
     belief_correction_mode="none",
+    strategy="cvo",
 ):
     """
     Create the independent CVO/control components
@@ -312,17 +313,22 @@ def create_network_cvo_components(
         ]
     )
 
+    if strategy == "cvo":
+        planner_max_belief_age = config["network"]["max_belief_age"]
+        age_priority_on_ties = False
+    elif strategy in ("regret", "expected_regret", "age_only"):
+        planner_max_belief_age = config["network"].get(
+            "topk_max_belief_age"
+        )
+        age_priority_on_ties = True
+    else:
+        planner_max_belief_age = config["network"]["max_belief_age"]
+        age_priority_on_ties = False
+
     planner = NetworkObservationPlanner(
-        observation_budget=config[
-            "network"
-        ][
-            "observation_budget"
-        ],
-        max_belief_age=config[
-            "network"
-        ][
-            "max_belief_age"
-        ]
+        observation_budget=config["network"]["observation_budget"],
+        max_belief_age=planner_max_belief_age,
+        age_priority_on_ties=age_priority_on_ties,
     )
 
     belief_corrector = None
@@ -686,6 +692,7 @@ def initialize_network_run(
         create_network_cvo_components(
             config,
             belief_correction_mode=belief_correction_mode,
+            strategy=strategy,
         )
     )
 
@@ -1497,10 +1504,13 @@ def run_network_experiment(
                     current_action = controller.choose_action(belief)
 
                     if strategy == "age_only":
-                        max_age = float(config["network"]["max_belief_age"])
-                        belief_age = belief.get_age(current_time)
+                        belief_age = float(belief.get_age(current_time))
+                        max_network_age = max(
+                            float(run_state["beliefs"][iid].get_age(current_time))
+                            for iid in INTERSECTIONS
+                        )
                         planner_score = max(
-                            min(float(belief_age) / max(max_age, 1.0), 1.0),
+                            belief_age / max(max_network_age, 1.0),
                             1e-9,
                         )
                         hypothetical_action = ""
@@ -1624,8 +1634,12 @@ def run_network_experiment(
                     i: run_state["beliefs"][i].get_age(current_time)
                     for i in INTERSECTIONS
                 }
+                planner_age_limit = run_state["planner"].max_belief_age
                 forced_refresh_flags = {
-                    i: belief_ages[i] >= config["network"]["max_belief_age"]
+                    i: (
+                        planner_age_limit is not None
+                        and belief_ages[i] >= planner_age_limit
+                    )
                     for i in INTERSECTIONS
                 }
 
