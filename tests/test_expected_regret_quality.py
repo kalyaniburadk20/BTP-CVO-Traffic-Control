@@ -181,8 +181,14 @@ class ExpectedRegretQualityTests(unittest.TestCase):
                 mapping,
                 {"J4_to_J5": "J5", "E5_to_J5": "J4"},
             ),
-            ["J5.west: edge J4_to_J5 targets J5, expected J5",
-             "J5.east: edge E5_to_J5 targets J4, expected J5"],
+            ["J5.east: edge E5_to_J5 targets J4, expected J5"],
+        )
+        self.assertEqual(
+            validate_edge_targets(
+                {"J5": {"west": "J4_to_J5"}},
+                {"J4_to_J5": "J5"},
+            ),
+            [],
         )
 
     def test_build_run_suffix_matches_v2_age_cap_folder(self):
