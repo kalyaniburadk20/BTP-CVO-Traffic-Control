@@ -38,6 +38,7 @@ class ExpectedRegretQualityTests(unittest.TestCase):
 
     def test_selection_summary_separates_forced_and_score_ranked(self):
         base = {
+            "seed": 1,
             "time": 1.0,
             "predicted_flip_probability": 0.25,
             "actual_future_flip": 1,
