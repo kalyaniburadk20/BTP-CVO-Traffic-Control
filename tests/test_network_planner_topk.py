@@ -21,6 +21,26 @@ class NetworkPlannerTopKTests(unittest.TestCase):
         self.assertEqual(selected, ["J1", "J2"])
         self.assertEqual(len(selected), 2)
 
+    def test_ranking_only_planner_does_not_force_stale_intersections(self):
+        ids = ["J1", "J2", "J3", "J4", "J5"]
+        ages = {"J1": 20.0, "J2": 18.0, "J3": 15.0, "J4": 12.0, "J5": 11.0}
+        # Expected-regret has the highest scores at J3 and J4. Even though
+        # J1/J2 are older than the former 10-second threshold, they must not
+        # override the strategy ranking when stale-refresh is disabled.
+        scores = {"J1": 0.1, "J2": 0.2, "J3": 0.9, "J4": 0.8, "J5": 0.3}
+        planner = NetworkObservationPlanner(
+            observation_budget=2,
+            max_belief_age=None,
+            age_priority_on_ties=True,
+        )
+        selected = planner.select_intersections(
+            cvo_values=scores,
+            cost_values={key: 0.0 for key in ids},
+            decision_margins={key: 0.0 for key in ids},
+            belief_ages=ages,
+        )
+        self.assertEqual(selected, ["J3", "J4"])
+
     def test_expected_regret_scores_select_top_k_even_when_some_are_zero(self):
         ids = ["J1", "J2", "J3", "J4", "J5"]
         raw_scores = {"J1": 0.0, "J2": 4.0, "J3": 2.0, "J4": 0.0, "J5": 1.0}
