@@ -532,13 +532,13 @@ def main() -> None:
         print(
             f"{row['seed']:<7}{row['rows']:>7}"
             f"{fmt(row['brier_score']):>13}"
-            f"{fmt(row['brier_skill_vs_climatology'):>13}"
-            f"{fmt(row['roc_auc'):>9}"
-            f"{fmt(row['expected_regret_mae'):>11}"
-            f"{fmt(row['expected_regret_pearson_r'):>10}"
-            f"{fmt(row['selected_actual_future_regret_mean'):>13}"
-            f"{fmt(row['skipped_actual_future_regret_mean'):>12}"
-            f"{fmt(row['selected_to_skipped_future_loss_lift'):>9}"
+            f"{fmt(row['brier_skill_vs_climatology']):>13}"
+            f"{fmt(row['roc_auc']):>9}"
+            f"{fmt(row['expected_regret_mae']):>11}"
+            f"{fmt(row['expected_regret_pearson_r']):>10}"
+            f"{fmt(row['selected_actual_future_regret_mean']):>13}"
+            f"{fmt(row['skipped_actual_future_regret_mean']):>12}"
+            f"{fmt(row['selected_to_skipped_future_loss_lift']):>9}"
         )
 
     print("-" * 92)
