@@ -1,0 +1,739 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<!-- generated on 2026-10-02T11:25:37.268503+05:30 by Eclipse SUMO duarouter 1.27.1
+<duarouterConfiguration xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://sumo.dlr.de/xsd/duarouterConfiguration.xsd">
+
+    <input>
+        <net-file value=".\sumo\network\network.net.xml"/>
+        <route-files value=".\sumo\routes\high.trips.xml"/>
+    </input>
+
+    <output>
+        <output-file value=".\sumo\routes\high.rou.xml"/>
+    </output>
+
+</duarouterConfiguration>
+-->
+
+<routes xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://sumo.dlr.de/xsd/routes_file.xsd">
+        <vehicle id="bursty_001" depart="60.00">
+        <route edges="N1_to_J1 J1_to_W1"/>
+    </vehicle>
+    <vehicle id="bursty_002" depart="60.25">
+        <route edges="N1_to_J1 J1_to_W1"/>
+    </vehicle>
+    <vehicle id="bursty_003" depart="60.50">
+        <route edges="N1_to_J1 J1_to_W1"/>
+    </vehicle>
+    <vehicle id="bursty_004" depart="60.75">
+        <route edges="N1_to_J1 J1_to_W1"/>
+    </vehicle>
+    <vehicle id="bursty_005" depart="61.00">
+        <route edges="N1_to_J1 J1_to_J2 J2_to_J3 J3_to_E3"/>
+    </vehicle>
+    <vehicle id="bursty_006" depart="61.25">
+        <route edges="N1_to_J1 J1_to_J2 J2_to_J3 J3_to_E3"/>
+    </vehicle>
+    <vehicle id="bursty_007" depart="61.50">
+        <route edges="N1_to_J1 J1_to_J2 J2_to_J3 J3_to_E3"/>
+    </vehicle>
+    <vehicle id="bursty_008" depart="61.75">
+        <route edges="N1_to_J1 J1_to_J2 J2_to_J3 J3_to_E3"/>
+    </vehicle>
+    <vehicle id="bursty_009" depart="62.00">
+        <route edges="N1_to_J1 J1_to_J2 J2_to_N2"/>
+    </vehicle>
+    <vehicle id="bursty_010" depart="62.25">
+        <route edges="N1_to_J1 J1_to_J2 J2_to_N2"/>
+    </vehicle>
+    <vehicle id="bursty_011" depart="62.50">
+        <route edges="N1_to_J1 J1_to_J2 J2_to_N2"/>
+    </vehicle>
+    <vehicle id="bursty_012" depart="62.75">
+        <route edges="N1_to_J1 J1_to_J2 J2_to_N2"/>
+    </vehicle>
+    <vehicle id="bursty_013" depart="63.00">
+        <route edges="W1_to_J1 J1_to_N1"/>
+    </vehicle>
+    <vehicle id="bursty_014" depart="63.25">
+        <route edges="W1_to_J1 J1_to_N1"/>
+    </vehicle>
+    <vehicle id="bursty_015" depart="63.50">
+        <route edges="W1_to_J1 J1_to_N1"/>
+    </vehicle>
+    <vehicle id="bursty_016" depart="63.75">
+        <route edges="W1_to_J1 J1_to_N1"/>
+    </vehicle>
+    <vehicle id="bursty_017" depart="64.00">
+        <route edges="W1_to_J1 J1_to_J4 J4_to_S4"/>
+    </vehicle>
+    <vehicle id="bursty_018" depart="64.25">
+        <route edges="W1_to_J1 J1_to_J4 J4_to_S4"/>
+    </vehicle>
+    <vehicle id="bursty_019" depart="64.50">
+        <route edges="W1_to_J1 J1_to_J4 J4_to_S4"/>
+    </vehicle>
+    <vehicle id="bursty_020" depart="64.75">
+        <route edges="W1_to_J1 J1_to_J4 J4_to_S4"/>
+    </vehicle>
+    <vehicle id="bursty_021" depart="65.00">
+        <route edges="W1_to_J1 J1_to_J2 J2_to_J5 J5_to_S5"/>
+    </vehicle>
+    <vehicle id="bursty_022" depart="65.25">
+        <route edges="W1_to_J1 J1_to_J2 J2_to_J5 J5_to_S5"/>
+    </vehicle>
+    <vehicle id="bursty_023" depart="65.50">
+        <route edges="W1_to_J1 J1_to_J2 J2_to_J5 J5_to_S5"/>
+    </vehicle>
+    <vehicle id="bursty_024" depart="65.75">
+        <route edges="W1_to_J1 J1_to_J2 J2_to_J5 J5_to_S5"/>
+    </vehicle>
+    <vehicle id="bursty_025" depart="66.00">
+        <route edges="N3_to_J3 J3_to_E3"/>
+    </vehicle>
+    <vehicle id="bursty_026" depart="66.25">
+        <route edges="N3_to_J3 J3_to_E3"/>
+    </vehicle>
+    <vehicle id="bursty_027" depart="66.50">
+        <route edges="N3_to_J3 J3_to_E3"/>
+    </vehicle>
+    <vehicle id="bursty_028" depart="66.75">
+        <route edges="N3_to_J3 J3_to_E3"/>
+    </vehicle>
+    <vehicle id="bursty_029" depart="67.00">
+        <route edges="N2_to_J2 J2_to_J3 J3_to_E3"/>
+    </vehicle>
+    <vehicle id="bursty_030" depart="67.25">
+        <route edges="N2_to_J2 J2_to_J3 J3_to_E3"/>
+    </vehicle>
+    <vehicle id="bursty_031" depart="67.50">
+        <route edges="N2_to_J2 J2_to_J3 J3_to_E3"/>
+    </vehicle>
+    <vehicle id="bursty_032" depart="67.75">
+        <route edges="N2_to_J2 J2_to_J3 J3_to_E3"/>
+    </vehicle>
+    <vehicle id="bursty_033" depart="68.00">
+        <route edges="E3_to_J3 J3_to_N3"/>
+    </vehicle>
+    <vehicle id="bursty_034" depart="68.25">
+        <route edges="E3_to_J3 J3_to_N3"/>
+    </vehicle>
+    <vehicle id="bursty_035" depart="68.50">
+        <route edges="E3_to_J3 J3_to_N3"/>
+    </vehicle>
+    <vehicle id="bursty_036" depart="68.75">
+        <route edges="E3_to_J3 J3_to_N3"/>
+    </vehicle>
+    <vehicle id="bursty_037" depart="69.00">
+        <route edges="N3_to_J3 J3_to_J2 J2_to_J1 J1_to_W1"/>
+    </vehicle>
+    <vehicle id="bursty_038" depart="69.25">
+        <route edges="N3_to_J3 J3_to_J2 J2_to_J1 J1_to_W1"/>
+    </vehicle>
+    <vehicle id="bursty_039" depart="69.50">
+        <route edges="N3_to_J3 J3_to_J2 J2_to_J1 J1_to_W1"/>
+    </vehicle>
+    <vehicle id="bursty_040" depart="69.75">
+        <route edges="N3_to_J3 J3_to_J2 J2_to_J1 J1_to_W1"/>
+    </vehicle>
+    <vehicle id="bursty_041" depart="70.00">
+        <route edges="E5_to_J5 J5_to_J2 J2_to_N2"/>
+    </vehicle>
+    <vehicle id="bursty_042" depart="70.25">
+        <route edges="E5_to_J5 J5_to_J2 J2_to_N2"/>
+    </vehicle>
+    <vehicle id="bursty_043" depart="70.50">
+        <route edges="E5_to_J5 J5_to_J2 J2_to_N2"/>
+    </vehicle>
+    <vehicle id="bursty_044" depart="70.75">
+        <route edges="E5_to_J5 J5_to_J2 J2_to_N2"/>
+    </vehicle>
+    <vehicle id="bursty_045" depart="71.00">
+        <route edges="N3_to_J3 J3_to_J2 J2_to_N2"/>
+    </vehicle>
+    <vehicle id="bursty_046" depart="71.25">
+        <route edges="N3_to_J3 J3_to_J2 J2_to_N2"/>
+    </vehicle>
+    <vehicle id="bursty_047" depart="71.50">
+        <route edges="N3_to_J3 J3_to_J2 J2_to_N2"/>
+    </vehicle>
+    <vehicle id="bursty_048" depart="71.75">
+        <route edges="N3_to_J3 J3_to_J2 J2_to_N2"/>
+    </vehicle>
+    <vehicle id="bursty_049" depart="72.00">
+        <route edges="S3_to_J3 J3_to_E3"/>
+    </vehicle>
+    <vehicle id="bursty_050" depart="72.25">
+        <route edges="S3_to_J3 J3_to_E3"/>
+    </vehicle>
+    <vehicle id="bursty_051" depart="72.50">
+        <route edges="S3_to_J3 J3_to_E3"/>
+    </vehicle>
+    <vehicle id="bursty_052" depart="72.75">
+        <route edges="S3_to_J3 J3_to_E3"/>
+    </vehicle>
+    <vehicle id="bursty_053" depart="73.00">
+        <route edges="S4_to_J4 J4_to_J1 J1_to_J2 J2_to_J3 J3_to_E3"/>
+    </vehicle>
+    <vehicle id="bursty_054" depart="73.25">
+        <route edges="S4_to_J4 J4_to_J1 J1_to_J2 J2_to_J3 J3_to_E3"/>
+    </vehicle>
+    <vehicle id="bursty_055" depart="73.50">
+        <route edges="S4_to_J4 J4_to_J1 J1_to_J2 J2_to_J3 J3_to_E3"/>
+    </vehicle>
+    <vehicle id="bursty_056" depart="73.75">
+        <route edges="S4_to_J4 J4_to_J1 J1_to_J2 J2_to_J3 J3_to_E3"/>
+    </vehicle>
+    <vehicle id="bursty_057" depart="74.00">
+        <route edges="S5_to_J5 J5_to_J4 J4_to_W4"/>
+    </vehicle>
+    <vehicle id="bursty_058" depart="74.25">
+        <route edges="S5_to_J5 J5_to_J4 J4_to_W4"/>
+    </vehicle>
+    <vehicle id="bursty_059" depart="74.50">
+        <route edges="S5_to_J5 J5_to_J4 J4_to_W4"/>
+    </vehicle>
+    <vehicle id="bursty_060" depart="74.75">
+        <route edges="S5_to_J5 J5_to_J4 J4_to_W4"/>
+    </vehicle>
+    <vehicle id="bursty_061" depart="210.00">
+        <route edges="E3_to_J3 J3_to_S3"/>
+    </vehicle>
+    <vehicle id="bursty_062" depart="210.25">
+        <route edges="E3_to_J3 J3_to_S3"/>
+    </vehicle>
+    <vehicle id="bursty_063" depart="210.50">
+        <route edges="E3_to_J3 J3_to_S3"/>
+    </vehicle>
+    <vehicle id="bursty_064" depart="210.75">
+        <route edges="E3_to_J3 J3_to_S3"/>
+    </vehicle>
+    <vehicle id="bursty_065" depart="211.00">
+        <route edges="N1_to_J1 J1_to_J2 J2_to_N2"/>
+    </vehicle>
+    <vehicle id="bursty_066" depart="211.25">
+        <route edges="N1_to_J1 J1_to_J2 J2_to_N2"/>
+    </vehicle>
+    <vehicle id="bursty_067" depart="211.50">
+        <route edges="N1_to_J1 J1_to_J2 J2_to_N2"/>
+    </vehicle>
+    <vehicle id="bursty_068" depart="211.75">
+        <route edges="N1_to_J1 J1_to_J2 J2_to_N2"/>
+    </vehicle>
+    <vehicle id="bursty_069" depart="212.00">
+        <route edges="W4_to_J4 J4_to_S4"/>
+    </vehicle>
+    <vehicle id="bursty_070" depart="212.25">
+        <route edges="W4_to_J4 J4_to_S4"/>
+    </vehicle>
+    <vehicle id="bursty_071" depart="212.50">
+        <route edges="W4_to_J4 J4_to_S4"/>
+    </vehicle>
+    <vehicle id="bursty_072" depart="212.75">
+        <route edges="W4_to_J4 J4_to_S4"/>
+    </vehicle>
+    <vehicle id="bursty_073" depart="213.00">
+        <route edges="W1_to_J1 J1_to_J4 J4_to_S4"/>
+    </vehicle>
+    <vehicle id="bursty_074" depart="213.25">
+        <route edges="W1_to_J1 J1_to_J4 J4_to_S4"/>
+    </vehicle>
+    <vehicle id="bursty_075" depart="213.50">
+        <route edges="W1_to_J1 J1_to_J4 J4_to_S4"/>
+    </vehicle>
+    <vehicle id="bursty_076" depart="213.75">
+        <route edges="W1_to_J1 J1_to_J4 J4_to_S4"/>
+    </vehicle>
+    <vehicle id="bursty_077" depart="214.00">
+        <route edges="S4_to_J4 J4_to_W4"/>
+    </vehicle>
+    <vehicle id="bursty_078" depart="214.25">
+        <route edges="S4_to_J4 J4_to_W4"/>
+    </vehicle>
+    <vehicle id="bursty_079" depart="214.50">
+        <route edges="S4_to_J4 J4_to_W4"/>
+    </vehicle>
+    <vehicle id="bursty_080" depart="214.75">
+        <route edges="S4_to_J4 J4_to_W4"/>
+    </vehicle>
+    <vehicle id="bursty_081" depart="215.00">
+        <route edges="N1_to_J1 J1_to_J2 J2_to_J3 J3_to_E3"/>
+    </vehicle>
+    <vehicle id="bursty_082" depart="215.25">
+        <route edges="N1_to_J1 J1_to_J2 J2_to_J3 J3_to_E3"/>
+    </vehicle>
+    <vehicle id="bursty_083" depart="215.50">
+        <route edges="N1_to_J1 J1_to_J2 J2_to_J3 J3_to_E3"/>
+    </vehicle>
+    <vehicle id="bursty_084" depart="215.75">
+        <route edges="N1_to_J1 J1_to_J2 J2_to_J3 J3_to_E3"/>
+    </vehicle>
+    <vehicle id="bursty_085" depart="216.00">
+        <route edges="N2_to_J2 J2_to_J3 J3_to_E3"/>
+    </vehicle>
+    <vehicle id="bursty_086" depart="216.25">
+        <route edges="N2_to_J2 J2_to_J3 J3_to_E3"/>
+    </vehicle>
+    <vehicle id="bursty_087" depart="216.50">
+        <route edges="N2_to_J2 J2_to_J3 J3_to_E3"/>
+    </vehicle>
+    <vehicle id="bursty_088" depart="216.75">
+        <route edges="N2_to_J2 J2_to_J3 J3_to_E3"/>
+    </vehicle>
+    <vehicle id="bursty_089" depart="217.00">
+        <route edges="E5_to_J5 J5_to_S5"/>
+    </vehicle>
+    <vehicle id="bursty_090" depart="217.25">
+        <route edges="E5_to_J5 J5_to_S5"/>
+    </vehicle>
+    <vehicle id="bursty_091" depart="217.50">
+        <route edges="E5_to_J5 J5_to_S5"/>
+    </vehicle>
+    <vehicle id="bursty_092" depart="217.75">
+        <route edges="E5_to_J5 J5_to_S5"/>
+    </vehicle>
+    <vehicle id="bursty_093" depart="218.00">
+        <route edges="E3_to_J3 J3_to_J2 J2_to_N2"/>
+    </vehicle>
+    <vehicle id="bursty_094" depart="218.25">
+        <route edges="E3_to_J3 J3_to_J2 J2_to_N2"/>
+    </vehicle>
+    <vehicle id="bursty_095" depart="218.50">
+        <route edges="E3_to_J3 J3_to_J2 J2_to_N2"/>
+    </vehicle>
+    <vehicle id="bursty_096" depart="218.75">
+        <route edges="E3_to_J3 J3_to_J2 J2_to_N2"/>
+    </vehicle>
+    <vehicle id="bursty_097" depart="219.00">
+        <route edges="E5_to_J5 J5_to_J2 J2_to_N2"/>
+    </vehicle>
+    <vehicle id="bursty_098" depart="219.25">
+        <route edges="E5_to_J5 J5_to_J2 J2_to_N2"/>
+    </vehicle>
+    <vehicle id="bursty_099" depart="219.50">
+        <route edges="E5_to_J5 J5_to_J2 J2_to_N2"/>
+    </vehicle>
+    <vehicle id="bursty_100" depart="219.75">
+        <route edges="E5_to_J5 J5_to_J2 J2_to_N2"/>
+    </vehicle>
+    <vehicle id="bursty_101" depart="220.00">
+        <route edges="S5_to_J5 J5_to_E5"/>
+    </vehicle>
+    <vehicle id="bursty_102" depart="220.25">
+        <route edges="S5_to_J5 J5_to_E5"/>
+    </vehicle>
+    <vehicle id="bursty_103" depart="220.50">
+        <route edges="S5_to_J5 J5_to_E5"/>
+    </vehicle>
+    <vehicle id="bursty_104" depart="220.75">
+        <route edges="S5_to_J5 J5_to_E5"/>
+    </vehicle>
+    <vehicle id="bursty_105" depart="221.00">
+        <route edges="W1_to_J1 J1_to_J2 J2_to_J5 J5_to_S5"/>
+    </vehicle>
+    <vehicle id="bursty_106" depart="221.25">
+        <route edges="W1_to_J1 J1_to_J2 J2_to_J5 J5_to_S5"/>
+    </vehicle>
+    <vehicle id="bursty_107" depart="221.50">
+        <route edges="W1_to_J1 J1_to_J2 J2_to_J5 J5_to_S5"/>
+    </vehicle>
+    <vehicle id="bursty_108" depart="221.75">
+        <route edges="W1_to_J1 J1_to_J2 J2_to_J5 J5_to_S5"/>
+    </vehicle>
+    <vehicle id="bursty_109" depart="222.00">
+        <route edges="S5_to_J5 J5_to_J4 J4_to_W4"/>
+    </vehicle>
+    <vehicle id="bursty_110" depart="222.25">
+        <route edges="S5_to_J5 J5_to_J4 J4_to_W4"/>
+    </vehicle>
+    <vehicle id="bursty_111" depart="222.50">
+        <route edges="S5_to_J5 J5_to_J4 J4_to_W4"/>
+    </vehicle>
+    <vehicle id="bursty_112" depart="222.75">
+        <route edges="S5_to_J5 J5_to_J4 J4_to_W4"/>
+    </vehicle>
+    <vehicle id="bursty_113" depart="223.00">
+        <route edges="N3_to_J3 J3_to_S3"/>
+    </vehicle>
+    <vehicle id="bursty_114" depart="223.25">
+        <route edges="N3_to_J3 J3_to_S3"/>
+    </vehicle>
+    <vehicle id="bursty_115" depart="223.50">
+        <route edges="N3_to_J3 J3_to_S3"/>
+    </vehicle>
+    <vehicle id="bursty_116" depart="223.75">
+        <route edges="N3_to_J3 J3_to_S3"/>
+    </vehicle>
+    <vehicle id="bursty_117" depart="224.00">
+        <route edges="S3_to_J3 J3_to_J2 J2_to_N2"/>
+    </vehicle>
+    <vehicle id="bursty_118" depart="224.25">
+        <route edges="S3_to_J3 J3_to_J2 J2_to_N2"/>
+    </vehicle>
+    <vehicle id="bursty_119" depart="224.50">
+        <route edges="S3_to_J3 J3_to_J2 J2_to_N2"/>
+    </vehicle>
+    <vehicle id="bursty_120" depart="224.75">
+        <route edges="S3_to_J3 J3_to_J2 J2_to_N2"/>
+    </vehicle>
+    <vehicle id="bursty_121" depart="360.00">
+        <route edges="N1_to_J1 J1_to_J2 J2_to_N2"/>
+    </vehicle>
+    <vehicle id="bursty_122" depart="360.25">
+        <route edges="N1_to_J1 J1_to_J2 J2_to_N2"/>
+    </vehicle>
+    <vehicle id="bursty_123" depart="360.50">
+        <route edges="N1_to_J1 J1_to_J2 J2_to_N2"/>
+    </vehicle>
+    <vehicle id="bursty_124" depart="360.75">
+        <route edges="N1_to_J1 J1_to_J2 J2_to_N2"/>
+    </vehicle>
+    <vehicle id="bursty_125" depart="361.00">
+        <route edges="S3_to_J3 J3_to_N3"/>
+    </vehicle>
+    <vehicle id="bursty_126" depart="361.25">
+        <route edges="S3_to_J3 J3_to_N3"/>
+    </vehicle>
+    <vehicle id="bursty_127" depart="361.50">
+        <route edges="S3_to_J3 J3_to_N3"/>
+    </vehicle>
+    <vehicle id="bursty_128" depart="361.75">
+        <route edges="S3_to_J3 J3_to_N3"/>
+    </vehicle>
+    <vehicle id="bursty_129" depart="362.00">
+        <route edges="N3_to_J3 J3_to_J2 J2_to_J1 J1_to_W1"/>
+    </vehicle>
+    <vehicle id="bursty_130" depart="362.25">
+        <route edges="N3_to_J3 J3_to_J2 J2_to_J1 J1_to_W1"/>
+    </vehicle>
+    <vehicle id="bursty_131" depart="362.50">
+        <route edges="N3_to_J3 J3_to_J2 J2_to_J1 J1_to_W1"/>
+    </vehicle>
+    <vehicle id="bursty_132" depart="362.75">
+        <route edges="N3_to_J3 J3_to_J2 J2_to_J1 J1_to_W1"/>
+    </vehicle>
+    <vehicle id="bursty_133" depart="363.00">
+        <route edges="W1_to_J1 J1_to_J4 J4_to_S4"/>
+    </vehicle>
+    <vehicle id="bursty_134" depart="363.25">
+        <route edges="W1_to_J1 J1_to_J4 J4_to_S4"/>
+    </vehicle>
+    <vehicle id="bursty_135" depart="363.50">
+        <route edges="W1_to_J1 J1_to_J4 J4_to_S4"/>
+    </vehicle>
+    <vehicle id="bursty_136" depart="363.75">
+        <route edges="W1_to_J1 J1_to_J4 J4_to_S4"/>
+    </vehicle>
+    <vehicle id="bursty_137" depart="364.00">
+        <route edges="E5_to_J5 J5_to_S5"/>
+    </vehicle>
+    <vehicle id="bursty_138" depart="364.25">
+        <route edges="E5_to_J5 J5_to_S5"/>
+    </vehicle>
+    <vehicle id="bursty_139" depart="364.50">
+        <route edges="E5_to_J5 J5_to_S5"/>
+    </vehicle>
+    <vehicle id="bursty_140" depart="364.75">
+        <route edges="E5_to_J5 J5_to_S5"/>
+    </vehicle>
+    <vehicle id="bursty_141" depart="365.00">
+        <route edges="N2_to_J2 J2_to_J3 J3_to_E3"/>
+    </vehicle>
+    <vehicle id="bursty_142" depart="365.25">
+        <route edges="N2_to_J2 J2_to_J3 J3_to_E3"/>
+    </vehicle>
+    <vehicle id="bursty_143" depart="365.50">
+        <route edges="N2_to_J2 J2_to_J3 J3_to_E3"/>
+    </vehicle>
+    <vehicle id="bursty_144" depart="365.75">
+        <route edges="N2_to_J2 J2_to_J3 J3_to_E3"/>
+    </vehicle>
+    <vehicle id="bursty_145" depart="366.00">
+        <route edges="S5_to_J5 J5_to_E5"/>
+    </vehicle>
+    <vehicle id="bursty_146" depart="366.25">
+        <route edges="S5_to_J5 J5_to_E5"/>
+    </vehicle>
+    <vehicle id="bursty_147" depart="366.50">
+        <route edges="S5_to_J5 J5_to_E5"/>
+    </vehicle>
+    <vehicle id="bursty_148" depart="366.75">
+        <route edges="S5_to_J5 J5_to_E5"/>
+    </vehicle>
+    <vehicle id="bursty_149" depart="367.00">
+        <route edges="S4_to_J4 J4_to_J1 J1_to_J2 J2_to_J3 J3_to_E3"/>
+    </vehicle>
+    <vehicle id="bursty_150" depart="367.25">
+        <route edges="S4_to_J4 J4_to_J1 J1_to_J2 J2_to_J3 J3_to_E3"/>
+    </vehicle>
+    <vehicle id="bursty_151" depart="367.50">
+        <route edges="S4_to_J4 J4_to_J1 J1_to_J2 J2_to_J3 J3_to_E3"/>
+    </vehicle>
+    <vehicle id="bursty_152" depart="367.75">
+        <route edges="S4_to_J4 J4_to_J1 J1_to_J2 J2_to_J3 J3_to_E3"/>
+    </vehicle>
+    <vehicle id="bursty_153" depart="368.00">
+        <route edges="E5_to_J5 J5_to_J2 J2_to_N2"/>
+    </vehicle>
+    <vehicle id="bursty_154" depart="368.25">
+        <route edges="E5_to_J5 J5_to_J2 J2_to_N2"/>
+    </vehicle>
+    <vehicle id="bursty_155" depart="368.50">
+        <route edges="E5_to_J5 J5_to_J2 J2_to_N2"/>
+    </vehicle>
+    <vehicle id="bursty_156" depart="368.75">
+        <route edges="E5_to_J5 J5_to_J2 J2_to_N2"/>
+    </vehicle>
+    <vehicle id="bursty_157" depart="369.00">
+        <route edges="N1_to_J1 J1_to_J4 J4_to_S4"/>
+    </vehicle>
+    <vehicle id="bursty_158" depart="369.25">
+        <route edges="N1_to_J1 J1_to_J4 J4_to_S4"/>
+    </vehicle>
+    <vehicle id="bursty_159" depart="369.50">
+        <route edges="N1_to_J1 J1_to_J4 J4_to_S4"/>
+    </vehicle>
+    <vehicle id="bursty_160" depart="369.75">
+        <route edges="N1_to_J1 J1_to_J4 J4_to_S4"/>
+    </vehicle>
+    <vehicle id="bursty_161" depart="370.00">
+        <route edges="N1_to_J1 J1_to_W1"/>
+    </vehicle>
+    <vehicle id="bursty_162" depart="370.25">
+        <route edges="N1_to_J1 J1_to_W1"/>
+    </vehicle>
+    <vehicle id="bursty_163" depart="370.50">
+        <route edges="N1_to_J1 J1_to_W1"/>
+    </vehicle>
+    <vehicle id="bursty_164" depart="370.75">
+        <route edges="N1_to_J1 J1_to_W1"/>
+    </vehicle>
+    <vehicle id="bursty_165" depart="371.00">
+        <route edges="S5_to_J5 J5_to_J4 J4_to_W4"/>
+    </vehicle>
+    <vehicle id="bursty_166" depart="371.25">
+        <route edges="S5_to_J5 J5_to_J4 J4_to_W4"/>
+    </vehicle>
+    <vehicle id="bursty_167" depart="371.50">
+        <route edges="S5_to_J5 J5_to_J4 J4_to_W4"/>
+    </vehicle>
+    <vehicle id="bursty_168" depart="371.75">
+        <route edges="S5_to_J5 J5_to_J4 J4_to_W4"/>
+    </vehicle>
+    <vehicle id="bursty_169" depart="372.00">
+        <route edges="W1_to_J1 J1_to_N1"/>
+    </vehicle>
+    <vehicle id="bursty_170" depart="372.25">
+        <route edges="N1_to_J1 J1_to_J2 J2_to_N2"/>
+    </vehicle>
+    <vehicle id="bursty_171" depart="372.50">
+        <route edges="W1_to_J1 J1_to_N1"/>
+    </vehicle>
+    <vehicle id="bursty_172" depart="372.75">
+        <route edges="N1_to_J1 J1_to_J2 J2_to_N2"/>
+    </vehicle>
+    <vehicle id="bursty_173" depart="373.00">
+        <route edges="W1_to_J1 J1_to_N1"/>
+    </vehicle>
+    <vehicle id="bursty_174" depart="373.25">
+        <route edges="N1_to_J1 J1_to_J2 J2_to_N2"/>
+    </vehicle>
+    <vehicle id="bursty_175" depart="373.50">
+        <route edges="W1_to_J1 J1_to_N1"/>
+    </vehicle>
+    <vehicle id="bursty_176" depart="373.75">
+        <route edges="N1_to_J1 J1_to_J2 J2_to_N2"/>
+    </vehicle>
+    <vehicle id="bursty_177" depart="374.00">
+        <route edges="N1_to_J1 J1_to_J2 J2_to_J3 J3_to_E3"/>
+    </vehicle>
+    <vehicle id="bursty_178" depart="374.25">
+        <route edges="N1_to_J1 J1_to_J2 J2_to_J3 J3_to_E3"/>
+    </vehicle>
+    <vehicle id="bursty_179" depart="374.50">
+        <route edges="N1_to_J1 J1_to_J2 J2_to_J3 J3_to_E3"/>
+    </vehicle>
+    <vehicle id="bursty_180" depart="374.75">
+        <route edges="N1_to_J1 J1_to_J2 J2_to_J3 J3_to_E3"/>
+    </vehicle>
+    <vehicle id="bursty_181" depart="510.00">
+        <route edges="W1_to_J1 J1_to_J4 J4_to_S4"/>
+    </vehicle>
+    <vehicle id="bursty_182" depart="510.25">
+        <route edges="W1_to_J1 J1_to_J4 J4_to_S4"/>
+    </vehicle>
+    <vehicle id="bursty_183" depart="510.50">
+        <route edges="W1_to_J1 J1_to_J4 J4_to_S4"/>
+    </vehicle>
+    <vehicle id="bursty_184" depart="510.75">
+        <route edges="W1_to_J1 J1_to_J4 J4_to_S4"/>
+    </vehicle>
+    <vehicle id="bursty_185" depart="511.00">
+        <route edges="W4_to_J4 J4_to_S4"/>
+    </vehicle>
+    <vehicle id="bursty_186" depart="511.25">
+        <route edges="W4_to_J4 J4_to_S4"/>
+    </vehicle>
+    <vehicle id="bursty_187" depart="511.50">
+        <route edges="W4_to_J4 J4_to_S4"/>
+    </vehicle>
+    <vehicle id="bursty_188" depart="511.75">
+        <route edges="W4_to_J4 J4_to_S4"/>
+    </vehicle>
+    <vehicle id="bursty_189" depart="512.00">
+        <route edges="N2_to_J2 J2_to_J3 J3_to_E3"/>
+    </vehicle>
+    <vehicle id="bursty_190" depart="512.25">
+        <route edges="N2_to_J2 J2_to_J3 J3_to_E3"/>
+    </vehicle>
+    <vehicle id="bursty_191" depart="512.50">
+        <route edges="N2_to_J2 J2_to_J3 J3_to_E3"/>
+    </vehicle>
+    <vehicle id="bursty_192" depart="512.75">
+        <route edges="N2_to_J2 J2_to_J3 J3_to_E3"/>
+    </vehicle>
+    <vehicle id="bursty_193" depart="513.00">
+        <route edges="S4_to_J4 J4_to_W4"/>
+    </vehicle>
+    <vehicle id="bursty_194" depart="513.25">
+        <route edges="S4_to_J4 J4_to_W4"/>
+    </vehicle>
+    <vehicle id="bursty_195" depart="513.50">
+        <route edges="S4_to_J4 J4_to_W4"/>
+    </vehicle>
+    <vehicle id="bursty_196" depart="513.75">
+        <route edges="S4_to_J4 J4_to_W4"/>
+    </vehicle>
+    <vehicle id="bursty_197" depart="514.00">
+        <route edges="W1_to_J1 J1_to_J2 J2_to_J5 J5_to_S5"/>
+    </vehicle>
+    <vehicle id="bursty_198" depart="514.25">
+        <route edges="W1_to_J1 J1_to_J2 J2_to_J5 J5_to_S5"/>
+    </vehicle>
+    <vehicle id="bursty_199" depart="514.50">
+        <route edges="W1_to_J1 J1_to_J2 J2_to_J5 J5_to_S5"/>
+    </vehicle>
+    <vehicle id="bursty_200" depart="514.75">
+        <route edges="W1_to_J1 J1_to_J2 J2_to_J5 J5_to_S5"/>
+    </vehicle>
+    <vehicle id="bursty_201" depart="515.00">
+        <route edges="E5_to_J5 J5_to_J2 J2_to_N2"/>
+    </vehicle>
+    <vehicle id="bursty_202" depart="515.25">
+        <route edges="E5_to_J5 J5_to_J2 J2_to_N2"/>
+    </vehicle>
+    <vehicle id="bursty_203" depart="515.50">
+        <route edges="E5_to_J5 J5_to_J2 J2_to_N2"/>
+    </vehicle>
+    <vehicle id="bursty_204" depart="515.75">
+        <route edges="E5_to_J5 J5_to_J2 J2_to_N2"/>
+    </vehicle>
+    <vehicle id="bursty_205" depart="516.00">
+        <route edges="W1_to_J1 J1_to_J2 J2_to_N2"/>
+    </vehicle>
+    <vehicle id="bursty_206" depart="516.25">
+        <route edges="W1_to_J1 J1_to_J2 J2_to_N2"/>
+    </vehicle>
+    <vehicle id="bursty_207" depart="516.50">
+        <route edges="W1_to_J1 J1_to_J2 J2_to_N2"/>
+    </vehicle>
+    <vehicle id="bursty_208" depart="516.75">
+        <route edges="W1_to_J1 J1_to_J2 J2_to_N2"/>
+    </vehicle>
+    <vehicle id="bursty_209" depart="517.00">
+        <route edges="S5_to_J5 J5_to_J4 J4_to_W4"/>
+    </vehicle>
+    <vehicle id="bursty_210" depart="517.25">
+        <route edges="S5_to_J5 J5_to_J4 J4_to_W4"/>
+    </vehicle>
+    <vehicle id="bursty_211" depart="517.50">
+        <route edges="S5_to_J5 J5_to_J4 J4_to_W4"/>
+    </vehicle>
+    <vehicle id="bursty_212" depart="517.75">
+        <route edges="S5_to_J5 J5_to_J4 J4_to_W4"/>
+    </vehicle>
+    <vehicle id="bursty_213" depart="518.00">
+        <route edges="N1_to_J1 J1_to_J2 J2_to_N2"/>
+    </vehicle>
+    <vehicle id="bursty_214" depart="518.25">
+        <route edges="N1_to_J1 J1_to_J2 J2_to_N2"/>
+    </vehicle>
+    <vehicle id="bursty_215" depart="518.50">
+        <route edges="N1_to_J1 J1_to_J2 J2_to_N2"/>
+    </vehicle>
+    <vehicle id="bursty_216" depart="518.75">
+        <route edges="N1_to_J1 J1_to_J2 J2_to_N2"/>
+    </vehicle>
+    <vehicle id="bursty_217" depart="519.00">
+        <route edges="N3_to_J3 J3_to_J2 J2_to_J1 J1_to_W1"/>
+    </vehicle>
+    <vehicle id="bursty_218" depart="519.25">
+        <route edges="N3_to_J3 J3_to_J2 J2_to_J1 J1_to_W1"/>
+    </vehicle>
+    <vehicle id="bursty_219" depart="519.50">
+        <route edges="N3_to_J3 J3_to_J2 J2_to_J1 J1_to_W1"/>
+    </vehicle>
+    <vehicle id="bursty_220" depart="519.75">
+        <route edges="N3_to_J3 J3_to_J2 J2_to_J1 J1_to_W1"/>
+    </vehicle>
+    <vehicle id="bursty_221" depart="520.00">
+        <route edges="W1_to_J1 J1_to_J4 J4_to_S4"/>
+    </vehicle>
+    <vehicle id="bursty_222" depart="520.25">
+        <route edges="W1_to_J1 J1_to_J4 J4_to_S4"/>
+    </vehicle>
+    <vehicle id="bursty_223" depart="520.50">
+        <route edges="W1_to_J1 J1_to_J4 J4_to_S4"/>
+    </vehicle>
+    <vehicle id="bursty_224" depart="520.75">
+        <route edges="W1_to_J1 J1_to_J4 J4_to_S4"/>
+    </vehicle>
+    <vehicle id="bursty_225" depart="521.00">
+        <route edges="N2_to_J2 J2_to_J3 J3_to_E3"/>
+    </vehicle>
+    <vehicle id="bursty_226" depart="521.25">
+        <route edges="N2_to_J2 J2_to_J3 J3_to_E3"/>
+    </vehicle>
+    <vehicle id="bursty_227" depart="521.50">
+        <route edges="N2_to_J2 J2_to_J3 J3_to_E3"/>
+    </vehicle>
+    <vehicle id="bursty_228" depart="521.75">
+        <route edges="N2_to_J2 J2_to_J3 J3_to_E3"/>
+    </vehicle>
+    <vehicle id="bursty_229" depart="522.00">
+        <route edges="E5_to_J5 J5_to_J2 J2_to_N2"/>
+    </vehicle>
+    <vehicle id="bursty_230" depart="522.25">
+        <route edges="E5_to_J5 J5_to_J2 J2_to_N2"/>
+    </vehicle>
+    <vehicle id="bursty_231" depart="522.50">
+        <route edges="E5_to_J5 J5_to_J2 J2_to_N2"/>
+    </vehicle>
+    <vehicle id="bursty_232" depart="522.75">
+        <route edges="E5_to_J5 J5_to_J2 J2_to_N2"/>
+    </vehicle>
+    <vehicle id="bursty_233" depart="523.00">
+        <route edges="S4_to_J4 J4_to_J1 J1_to_J2 J2_to_J3 J3_to_E3"/>
+    </vehicle>
+    <vehicle id="bursty_234" depart="523.25">
+        <route edges="S4_to_J4 J4_to_J1 J1_to_J2 J2_to_J3 J3_to_E3"/>
+    </vehicle>
+    <vehicle id="bursty_235" depart="523.50">
+        <route edges="S4_to_J4 J4_to_J1 J1_to_J2 J2_to_J3 J3_to_E3"/>
+    </vehicle>
+    <vehicle id="bursty_236" depart="523.75">
+        <route edges="S4_to_J4 J4_to_J1 J1_to_J2 J2_to_J3 J3_to_E3"/>
+    </vehicle>
+    <vehicle id="bursty_237" depart="524.00">
+        <route edges="S5_to_J5 J5_to_J4 J4_to_W4"/>
+    </vehicle>
+    <vehicle id="bursty_238" depart="524.25">
+        <route edges="S5_to_J5 J5_to_J4 J4_to_W4"/>
+    </vehicle>
+    <vehicle id="bursty_239" depart="524.50">
+        <route edges="S5_to_J5 J5_to_J4 J4_to_W4"/>
+    </vehicle>
+    <vehicle id="bursty_240" depart="524.75">
+        <route edges="S5_to_J5 J5_to_J4 J4_to_W4"/>
+    </vehicle>
+</routes>
