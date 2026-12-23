@@ -187,9 +187,11 @@ Then execute only after reviewing the preflight output:
 
 The top-k policies are designed to use the same maximum budget (2 of 5)
 at each timestep. Confirm realized acquisition percentages in the output logs
-before reporting equal acquisition rates. The script skips complete folders
-and refuses to overwrite incomplete runs. Original result folders remain
-untouched.
+before reporting equal acquisition rates. The launcher appends __v2 by
+default (configurable through --run-tag) and additional budget/noise/delay
+suffixes, so it does not reuse historical raw run folders. The script skips
+complete folders with the same experiment tag and refuses to overwrite
+incomplete runs. Original result folders remain untouched.
 
 For the tighter budget:
 
