@@ -37,6 +37,7 @@ strategies:
   - state_change
   - aoi
   - cvo
+  - expected_regret
 
 
 random:
@@ -54,6 +55,16 @@ acquisition:
 
 cvo:
   hypothetical_east_queue_delta: 5
+
+expected_regret:
+  # Future horizon matches the existing temporal queue prediction model.
+  scenario_samples: 32
+  random_seed: 71
+  # The current temporal model was trained with the original strategy labels.
+  # "cvo" is used as the nearest existing adaptive-policy context.
+  reference_strategy: cvo
+  score_scale: 10.0
+  residual_calibration_seed: 3
 
   cost_weights:
     compute: 0.3333333333
