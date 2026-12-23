@@ -1692,11 +1692,22 @@ def run_network_experiment(
                             observation_history=[]
                         )
 
-                forced_intersections = get_baseline_forced_intersections(
-                    beliefs=run_state["beliefs"],
-                    current_time=current_time,
-                    config=config,
-                )
+                pending_ids = get_pending_intersection_ids(run_state)
+                requests = {
+                    intersection_id: (
+                        request and intersection_id not in pending_ids
+                    )
+                    for intersection_id, request in requests.items()
+                }
+                forced_intersections = [
+                    intersection_id
+                    for intersection_id in get_baseline_forced_intersections(
+                        beliefs=run_state["beliefs"],
+                        current_time=current_time,
+                        config=config,
+                    )
+                    if intersection_id not in pending_ids
+                ]
 
                 selected = (
                     run_state[
