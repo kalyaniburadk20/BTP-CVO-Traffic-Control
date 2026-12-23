@@ -200,7 +200,7 @@ def main():
     rows_out = []
     total_runs = 0
     for scenario in args.scenarios:
-        print("\\n" + "=" * 86)
+        print("\n" + "=" * 86)
         print(f"SCENARIO: {scenario} | seeds={args.seeds} | folder suffix={suffix or '(none)'}")
         print("=" * 86)
         print(f"{'strategy':<18}{'n':>4}{'acq %':>9}"
@@ -244,11 +244,11 @@ def main():
 
         focus_runs = data.get((scenario, args.focus), {})
         if not focus_runs:
-            print(f"\\nNo complete '{args.focus}' runs for paired comparison.")
+            print(f"\nNo complete '{args.focus}' runs for paired comparison.")
             continue
 
         print(
-            f"\\nPaired differences: {args.focus} minus other "
+            f"\nPaired differences: {args.focus} minus other "
             "(negative queue/wait differences mean focus is better)"
         )
         print(f"{'vs':<18}{'n':>4}{'queue diff':>13}{'queue %':>10}"
@@ -284,7 +284,7 @@ def main():
         if not out.is_absolute():
             out = PROJECT_ROOT / out
         if out.exists() and not args.overwrite:
-            sys.exit(f"\\n{out} exists; pass --overwrite to replace it.")
+            sys.exit(f"\n{out} exists; pass --overwrite to replace it.")
         if not rows_out:
             sys.exit("No completed runs found; summary CSV was not written.")
         out.parent.mkdir(parents=True, exist_ok=True)
@@ -292,9 +292,9 @@ def main():
             writer = csv.DictWriter(handle, fieldnames=list(rows_out[0]))
             writer.writeheader()
             writer.writerows(rows_out)
-        print(f"\\nSaved summary: {out}")
+        print(f"\nSaved summary: {out}")
 
-    print(f"\\nTotal complete runs analyzed: {total_runs}")
+    print(f"\nTotal complete runs analyzed: {total_runs}")
 
 
 if __name__ == "__main__":
