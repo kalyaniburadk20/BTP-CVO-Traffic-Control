@@ -1479,21 +1479,11 @@ def run_network_experiment(
                             observation_history=[]
                         )
 
-                forced_intersections = [
-                    intersection_id
-                    for intersection_id in INTERSECTIONS
-                    if (
-                        run_state[
-                            "beliefs"
-                        ][intersection_id].get_age(
-                            current_time
-                        ) >= config[
-                            "network"
-                        ][
-                            "max_belief_age"
-                        ]
-                    )
-                ]
+                forced_intersections = get_baseline_forced_intersections(
+                    beliefs=run_state["beliefs"],
+                    current_time=current_time,
+                    config=config,
+                )
 
                 selected = (
                     run_state[
@@ -1546,7 +1536,7 @@ def run_network_experiment(
                     run_state[
                         "baseline_policies"
                     ][intersection_id].record_acquisition(
-                        state
+                        run_state["trigger_probe_states"][intersection_id]
                     )
 
             # --------------------------------------------------
