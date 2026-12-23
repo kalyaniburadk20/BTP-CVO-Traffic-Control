@@ -1,4 +1,5 @@
 import csv
+import math
 import tempfile
 import unittest
 from pathlib import Path
@@ -202,8 +203,18 @@ class ExpectedRegretQualityTests(unittest.TestCase):
             },
         ]
 
+        records.append({
+            **base,
+            "intersection_id": "J4",
+            "actual_future_flip": 1,
+        })
         summary = intersection_flip_summary(records)
         j5 = next(row for row in summary if row["intersection_id"] == "J5")
+        j4 = next(row for row in summary if row["intersection_id"] == "J4")
+
+        self.assertEqual(j4["flip_evaluable_records"], 1)
+        self.assertEqual(j4["point_forecast_rows"], 0)
+        self.assertTrue(math.isnan(j4["point_margin_roc_auc"]))
 
         self.assertEqual(j5["all_window_records"], 3)
         self.assertEqual(j5["flip_evaluable_records"], 2)
