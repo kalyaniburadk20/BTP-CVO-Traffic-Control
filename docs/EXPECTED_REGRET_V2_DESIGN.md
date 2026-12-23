@@ -5,9 +5,15 @@ published results, and existing models on main remain unchanged.
 
 ## 1. Fair policy comparison
 
-The CVO stale-belief threshold remains controlled by
+The original CVO stale-belief threshold remains controlled by
 network.max_belief_age. Baseline freshness is independently controlled by
-network.baseline_max_belief_age:
+network.baseline_max_belief_age.
+
+Ranking-only top-k strategies (always, age_only, regret, expected_regret) use
+network.topk_max_belief_age. Its default is null, which disables forced
+stale-refresh so the top-k policy's own score determines its ranking. Set it
+to 10 or 30 to run a separate shared-safety-refresh ablation. The original
+CVO strategy retains its 10-second forced-refresh rule.
 
 - 10: preserve a shared 10-second baseline safety refresh.
 - 30: use a weaker 30-second safety refresh.
@@ -17,12 +23,17 @@ network.baseline_max_belief_age:
 The branch defaults this baseline-only override to null. Historical result
 folders are not rewritten.
 
-Four top-k strategies support a same-budget comparison:
+Four top-k strategies support a same-budget comparison with the
+shared forced stale-refresh override disabled by default:
 
 - always: round-robin selection; fills the configured budget.
-- age_only: ranks by belief age; fills the configured budget.
+- age_only: ranks by normalized belief age; fills the configured budget.
 - regret: ranks using the existing live learned-regret scorer.
 - expected_regret: ranks using scenario-based expected-regret scores.
+
+The top-k planner uses belief age only as a secondary tie-break for regret
+scores. It does not force old beliefs ahead of a higher-scoring younger
+intersection when topk_max_belief_age is null.
 
 The original Periodic, AoI, and State-Change policies remain available as
 request-driven baselines. Their natural request frequencies do not necessarily
