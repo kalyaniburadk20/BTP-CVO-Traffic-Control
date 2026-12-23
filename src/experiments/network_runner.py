@@ -1363,7 +1363,9 @@ def run_network_experiment(
                         )
                         planner_score = binary_cvo
                         if strategy == "regret":
-                            planner_score = regret_scores[intersection_id]
+                            planner_score = max(
+                                regret_scores[intersection_id], 1e-9
+                            )
 
                     decision_margin = calculate_decision_margin(belief)
 
