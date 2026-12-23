@@ -7,6 +7,8 @@ from scripts.analyze_expected_regret_quality import (
     action_from_traffic,
     binary_auc,
     build_run_suffix,
+    directional_forecast_summary,
+    intersection_flip_summary,
     summarize_records,
 )
 from src.cvo.network_decision_logger import NetworkDecisionLogger
@@ -125,6 +127,80 @@ class ExpectedRegretQualityTests(unittest.TestCase):
         self.assertEqual(summary["expected_regret_mae"], 2.0)
         self.assertEqual(summary["queue_forecast_rows"], 2)
         self.assertEqual(summary["north_queue_mae"], 0.5)
+
+    def test_directional_summary_separates_nonzero_and_zero_actual_queues(self):
+        records = [
+            {
+                "intersection_id": "J5",
+                "predicted_north_queue": 0.5,
+                "actual_future_north_queue": 0.0,
+            },
+            {
+                "intersection_id": "J5",
+                "predicted_north_queue": 2.0,
+                "actual_future_north_queue": 3.0,
+            },
+        ]
+
+        summary = directional_forecast_summary(records)
+        north = next(
+            row for row in summary
+            if row["intersection_id"] == "J5" and row["direction"] == "north"
+        )
+
+        self.assertEqual(north["records"], 2)
+        self.assertEqual(north["actual_positive_count"], 1)
+        self.assertEqual(north["actual_zero_count"], 1)
+        self.assertEqual(north["actual_positive_pct"], 50.0)
+        self.assertEqual(north["all_window_mae"], 0.75)
+        self.assertEqual(north["positive_queue_mae"], 1.0)
+        self.assertEqual(north["positive_queue_bias"], -1.0)
+        self.assertEqual(north["zero_queue_mean_predicted"], 0.5)
+
+    def test_intersection_flip_summary_reports_junction_discrimination_and_rank_lift(self):
+        base = {
+            "predicted_flip_probability": 0.2,
+            "actual_future_flip": 1,
+            "acquired": False,
+            "forced_refresh": False,
+            "actual_future_regret": 2.0,
+        }
+        records = [
+            {
+                **base,
+                "intersection_id": "J5",
+                "predicted_flip_probability": 0.1,
+                "actual_future_flip": 1,
+                "acquired": True,
+                "actual_future_regret": 4.0,
+            },
+            {
+                **base,
+                "intersection_id": "J5",
+                "predicted_flip_probability": 0.9,
+                "actual_future_flip": 0,
+                "acquired": False,
+                "actual_future_regret": 2.0,
+            },
+            {
+                **base,
+                "intersection_id": "J5",
+                "predicted_flip_probability": 0.2,
+                "actual_future_flip": None,
+                "acquired": False,
+                "actual_future_regret": 0.0,
+            },
+        ]
+
+        summary = intersection_flip_summary(records)
+        j5 = next(row for row in summary if row["intersection_id"] == "J5")
+
+        self.assertEqual(j5["all_window_records"], 3)
+        self.assertEqual(j5["flip_evaluable_records"], 2)
+        self.assertEqual(j5["score_ranked_acquisitions"], 1)
+        self.assertEqual(j5["score_ranked_selected_loss_mean"], 4.0)
+        self.assertEqual(j5["ordinary_skipped_loss_mean"], 2.0)
+        self.assertEqual(j5["score_ranked_selection_lift"], 2.0)
 
     def test_decision_logger_writes_directional_queue_forecasts(self):
         cost_result = {
