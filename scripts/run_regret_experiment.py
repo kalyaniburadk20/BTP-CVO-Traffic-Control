@@ -176,7 +176,7 @@ def main():
         sys.exit(f"Missing {MODEL_PATH}. Run Step 1 first.")
     if "expected_regret" in args.strategies:
         temporal_model = PROJECT_ROOT / "results" / "processed" / "ml" / "traffic_prediction_temporal_rf.joblib"
-        residuals = PROJECT_ROOT / "results" / "processed" / "ml" / "traffic_prediction_residuals_seed3.csv"
+        residuals = PROJECT_ROOT / "results" / "processed" / "ml" / "traffic_prediction_residuals_seed3_by_strategy.csv"
         if not temporal_model.is_file():
             sys.exit(f"Missing {temporal_model}. Train the temporal traffic model first.")
         if not residuals.is_file():
