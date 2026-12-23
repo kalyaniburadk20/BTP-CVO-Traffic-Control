@@ -611,11 +611,10 @@ def initialize_network_run(
 
         scenario_samples = int(expected_config.get("scenario_samples", 32))
         random_seed = int(expected_config.get("random_seed", 71))
-        score_scale = float(expected_config.get("score_scale", 10.0))
         reference_strategy = str(expected_config.get("reference_strategy", "cvo"))
-        if scenario_samples <= 0 or score_scale <= 0:
+        if scenario_samples <= 0:
             raise ValueError(
-                "expected_regret scenario_samples and score_scale must be positive."
+                "expected_regret scenario_samples must be positive."
             )
 
         residual_samplers = {
@@ -632,7 +631,6 @@ def initialize_network_run(
             "history": TemporalObservationHistory(),
             "samplers": residual_samplers,
             "scenario_samples": scenario_samples,
-            "score_scale": score_scale,
             "reference_strategy": reference_strategy,
         }
 
@@ -1336,16 +1334,9 @@ def run_network_experiment(
                             controller=controller,
                         )
                         expected_regret_results[intersection_id] = expected_result
-                        planner_score = min(
-                            max(
-                                expected_result["expected_regret"]
-                                / expected_state["score_scale"],
-                                1e-9,
-                            ),
-                            1.0,
+                        planner_score = max(
+                            expected_result["expected_regret"], 0.0
                         )
-                        # Keep zero-regret intersections rankable so the
-                        # planner fills the same top-k budget as round-robin.
                         hypothetical_action = ""
                         binary_cvo = None
                     else:
@@ -1394,6 +1385,17 @@ def run_network_experiment(
                     )
                     cost_values[intersection_id] = cost_result["total_cost"]
                     cost_results[intersection_id] = cost_result
+
+                if strategy == "expected_regret":
+                    # Normalize by the largest regret in this five-intersection
+                    # decision set. This preserves ranking without an arbitrary
+                    # global scale and keeps all scores in the planner's [0, 1].
+                    max_expected_regret = max(cvo_values.values(), default=0.0)
+                    denominator = max(max_expected_regret, 1e-9)
+                    cvo_values = {
+                        intersection_id: max(score / denominator, 1e-9)
+                        for intersection_id, score in cvo_values.items()
+                    }
 
                 if strategy == "regret":
                     regret_threshold = config.get(
