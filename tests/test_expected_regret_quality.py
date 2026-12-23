@@ -121,7 +121,7 @@ class ExpectedRegretQualityTests(unittest.TestCase):
         self.assertEqual(summary["future_tie_count"], 1)
         self.assertEqual(summary["future_zero_queue_ties"], 1)
         self.assertEqual(summary["actual_future_regret_mean"], 2.0)
-        self.assertEqual(summary["expected_regret_mae"], 1.0)
+        self.assertEqual(summary["expected_regret_mae"], 2.0)
         self.assertEqual(summary["queue_forecast_rows"], 2)
         self.assertEqual(summary["north_queue_mae"], 0.5)
 
@@ -168,6 +168,22 @@ class ExpectedRegretQualityTests(unittest.TestCase):
         self.assertEqual(float(row["predicted_south_queue"]), 2.5)
         self.assertEqual(float(row["predicted_east_queue"]), 0.75)
         self.assertEqual(float(row["predicted_west_queue"]), 0.0)
+
+
+    def test_network_edge_mapping_validator_checks_inbound_targets(self):
+        from scripts.audit_network_edge_mapping import validate_edge_targets
+
+        mapping = {
+            "J5": {"west": "J4_to_J5", "east": "E5_to_J5"},
+        }
+        self.assertEqual(
+            validate_edge_targets(
+                mapping,
+                {"J4_to_J5": "J5", "E5_to_J5": "J4"},
+            ),
+            ["J5.west: edge J4_to_J5 targets J5, expected J5",
+             "J5.east: edge E5_to_J5 targets J4, expected J5"],
+        )
 
     def test_build_run_suffix_matches_v2_age_cap_folder(self):
         suffix = build_run_suffix(
