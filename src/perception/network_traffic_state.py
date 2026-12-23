@@ -57,6 +57,22 @@ def validate_intersection_id(intersection_id):
         )
 
 
+def get_intersection_vehicle_counts(intersection_id):
+    """Return lightweight directional edge-occupancy counts.
+
+    This is a low-cost trigger probe for the State-Change baseline. It does
+    not enumerate vehicle IDs or read per-vehicle speed/waiting time. These
+    probes are still sensing overhead and are logged separately from full
+    traffic observations.
+    """
+    validate_intersection_id(intersection_id)
+    edge_map = INTERSECTION_EDGES[intersection_id]
+    return {
+        direction: int(traci.edge.getLastStepVehicleNumber(edge_id))
+        for direction, edge_id in edge_map.items()
+    }
+
+
 # --------------------------------------------------
 # QUEUE INFORMATION
 # --------------------------------------------------
